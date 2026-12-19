@@ -1,0 +1,56 @@
+@import "tailwindcss";
+@import "./theme.css";
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: var(--studio-bg-app);
+    color: var(--studio-text-primary);
+    font-family: var(--studio-font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  * {
+    box-sizing: border-box;
+    border-color: var(--studio-border-subtle);
+  }
+
+  .font-mono {
+    font-family: var(--studio-font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Subtle dark scrollbars tailored for NLE panels */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--studio-bg-app);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--studio-border-default);
+    border-radius: 4px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--studio-border-strong);
+  }
+}
+
+.studio-preview-stage {
+  container-type: size;
+}
+
+.studio-preview-frame {
+  width: min(100cqw, calc(100cqh * var(--preview-width, 1920) / var(--preview-height, 1080)));
+  aspect-ratio: var(--preview-width, 1920) / var(--preview-height, 1080);
+}
+

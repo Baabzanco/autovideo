@@ -1,0 +1,14 @@
+{
+  "id": "LowerThird",
+  "name": "Lower Third",
+  "description": "Broadcast-style speaker name and role overlay.",
+  "category": "Editorial",
+  "defaultDurationInFrames": 120,
+  "componentPath": "index.tsx",
+  "configSchema": [
+    { "key": "title", "label": "Speaker Name", "type": "text", "default": "Alex Rivera" },
+    { "key": "role", "label": "Title / Role", "type": "text", "default": "Creative Director" },
+    { "key": "accentColor", "label": "Accent Color", "type": "color", "default": "#3b82f6" },
+    { "key": "panelColor", "label": "Panel Color", "type": "color", "default": "#0f172a" }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "LikeAnimation",
+  "name": "Like Animation",
+  "description": "Heart pop-in and pulse reaction overlay.",
+  "category": "Social CTA",
+  "defaultDurationInFrames": 75,
+  "componentPath": "index.tsx",
+  "configSchema": [
+    { "key": "label", "label": "Label", "type": "text", "default": "Liked" },
+    { "key": "heartColor", "label": "Heart Color", "type": "color", "default": "#f43f5e" },
+    { "key": "backgroundColor", "label": "Card Color", "type": "color", "default": "#18181b" },
+    { "key": "showCount", "label": "Show +Count", "type": "boolean", "default": true },
+    { "key": "countValue", "label": "Increment Value", "type": "number", "default": 1, "min": 1, "max": 999 }
+  ]
+}

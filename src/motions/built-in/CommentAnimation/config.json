@@ -1,0 +1,14 @@
+{
+  "id": "CommentAnimation",
+  "name": "Comment Bubble",
+  "description": "Floating viewer comment card with progressive message reveal.",
+  "category": "Social CTA",
+  "defaultDurationInFrames": 120,
+  "componentPath": "index.tsx",
+  "configSchema": [
+    { "key": "author", "label": "Author Handle", "type": "text", "default": "@viewer" },
+    { "key": "message", "label": "Comment Text", "type": "text", "default": "Great breakdown! Drop part 2 next." },
+    { "key": "accentColor", "label": "Accent Color", "type": "color", "default": "#3b82f6" },
+    { "key": "cardColor", "label": "Card Color", "type": "color", "default": "#111827" }
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "name": "autovideogenerator-studio",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -n web,api -c cyan,green \"npm:dev:web\" \"npm:dev:server\"",
+    "dev:web": "vite --port=3000 --host=0.0.0.0",
+    "dev:server": "tsx watch --exclude projects --exclude out --exclude dist --exclude dist-server --exclude public --exclude motions server/index.ts --port=3001",
+    "build": "tsc --noEmit && vite build && esbuild server/index.ts --bundle --platform=node --format=esm --packages=external --outfile=dist-server/index.js",
+    "start": "node dist-server/index.js",
+    "render": "remotion render src/remotion/index.ts StudioComposition out/video.mp4",
+    "test": "vitest run",
+    "preview": "vite preview",
+    "clean": "rm -rf dist dist-server out",
+    "lint": "tsc --noEmit",
+    "check:native": "node scripts/verify-native-bindings.mjs",
+    "postinstall": "node scripts/verify-native-bindings.mjs"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "dependencies": {
+    "@google/genai": "^2.4.0",
+    "@monaco-editor/react": "^4.7.0",
+    "@remotion/cli": "^4.0.550",
+    "@remotion/player": "^4.0.550",
+    "@remotion/renderer": "^4.0.550",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/adm-zip": "^0.5.8",
+    "@types/cors": "^2.8.19",
+    "@types/multer": "^2.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "adm-zip": "^0.6.1",
+    "concurrently": "^10.1.0",
+    "cors": "^2.8.6",
+    "dotenv": "^17.2.3",
+    "express": "^4.21.2",
+    "lucide-react": "^0.546.0",
+    "multer": "^2.5.0",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1",
+    "remotion": "^4.0.550",
+    "vite": "8.4.4",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "autoprefixer": "^10.4.21",
+    "esbuild": "0.28.2",
+    "tailwindcss": "4.3.5",
+    "tsx": "^4.21.0",
+    "typescript": "7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "optionalDependencies": {
+    "@esbuild/win32-arm64": "0.28.2",
+    "@esbuild/win32-x64": "0.28.2",
+    "@remotion/compositor-win32-x64-msvc": "4.0.550",
+    "@rolldown/binding-win32-arm64-msvc": "1.5.1",
+    "@rolldown/binding-win32-x64-msvc": "1.5.1",
+    "@tailwindcss/oxide-win32-x64-msvc": "4.3.5",
+    "@typescript/typescript-win32-x64": "7.1.2",
+    "lightningcss-win32-x64-msvc": "1.33.0"
+  },
+  "overrides": {
+    "esbuild": "0.28.2",
+    "rolldown": "1.5.1",
+    "lightningcss": "1.33.0"
+  }
+}

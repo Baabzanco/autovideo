@@ -1,0 +1,21 @@
+{
+  "id": "TextReveal",
+  "name": "Text Reveal",
+  "description": "Clean headline and subtitle reveal with slide-up or horizontal wipe.",
+  "category": "Typography",
+  "defaultDurationInFrames": 90,
+  "componentPath": "index.tsx",
+  "configSchema": [
+    { "key": "headline", "label": "Headline", "type": "text", "default": "Key Takeaway" },
+    { "key": "subtitle", "label": "Subtitle", "type": "text", "default": "Synchronized motion graphics overlay" },
+    { "key": "textColor", "label": "Text Color", "type": "color", "default": "#f8fafc" },
+    { "key": "accentColor", "label": "Bar Color", "type": "color", "default": "#3b82f6" },
+    {
+      "key": "styleVariant",
+      "label": "Reveal Style",
+      "type": "select",
+      "default": "slide-up",
+      "options": ["slide-up", "wipe"]
+    }
+  ]
+}

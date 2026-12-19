@@ -1,0 +1,21 @@
+{
+  "id": "SubscribeButton",
+  "name": "Subscribe Button",
+  "description": "Animated call-to-action button that transitions from Subscribe to Subscribed.",
+  "category": "Social CTA",
+  "defaultDurationInFrames": 90,
+  "componentPath": "index.tsx",
+  "configSchema": [
+    { "key": "label", "label": "Initial Label", "type": "text", "default": "Subscribe" },
+    { "key": "subscribedLabel", "label": "Clicked Label", "type": "text", "default": "Subscribed" },
+    { "key": "accentColor", "label": "Button Color", "type": "color", "default": "#ef4444" },
+    { "key": "textColor", "label": "Text Color", "type": "color", "default": "#ffffff" },
+    {
+      "key": "position",
+      "label": "Placement",
+      "type": "select",
+      "default": "bottom-center",
+      "options": ["bottom-center", "bottom-left", "bottom-right", "center"]
+    }
+  ]
+}

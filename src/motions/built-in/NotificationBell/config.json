@@ -1,0 +1,17 @@
+{
+  "id": "NotificationBell",
+  "name": "Notification Bell",
+  "description": "Animated notification bell swing with synchronized bell chime sound effect.",
+  "category": "Social CTA",
+  "defaultDurationInFrames": 90,
+  "componentPath": "index.tsx",
+  "hasAudio": true,
+  "assets": ["assets/bell-chime.wav"],
+  "configSchema": [
+    { "key": "badgeText", "label": "Label Text", "type": "text", "default": "Notifications On" },
+    { "key": "bellColor", "label": "Bell Color", "type": "color", "default": "#facc15" },
+    { "key": "accentColor", "label": "Background Color", "type": "color", "default": "#18181b" },
+    { "key": "enableSound", "label": "Play Bell Sound", "type": "boolean", "default": true },
+    { "key": "soundVolume", "label": "Sound Volume", "type": "number", "default": 0.8, "min": 0, "max": 1, "step": 0.1 }
+  ]
+}

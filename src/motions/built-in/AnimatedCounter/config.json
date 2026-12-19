@@ -1,0 +1,16 @@
+{
+  "id": "AnimatedCounter",
+  "name": "Animated Counter",
+  "description": "Tabular numeric metric counter with eased interpolation.",
+  "category": "Data",
+  "defaultDurationInFrames": 90,
+  "componentPath": "index.tsx",
+  "configSchema": [
+    { "key": "label", "label": "Metric Label", "type": "text", "default": "Active Subscribers" },
+    { "key": "startValue", "label": "Start Value", "type": "number", "default": 0 },
+    { "key": "endValue", "label": "End Value", "type": "number", "default": 10000 },
+    { "key": "prefix", "label": "Prefix", "type": "text", "default": "" },
+    { "key": "suffix", "label": "Suffix", "type": "text", "default": "+" },
+    { "key": "accentColor", "label": "Number Color", "type": "color", "default": "#38bdf8" }
+  ]
+}

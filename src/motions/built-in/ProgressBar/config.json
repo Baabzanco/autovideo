@@ -1,0 +1,21 @@
+{
+  "id": "ProgressBar",
+  "name": "Progress Bar",
+  "description": "Frame-locked timeline progress bar anchored to top or bottom edge.",
+  "category": "Utility",
+  "defaultDurationInFrames": 150,
+  "componentPath": "index.tsx",
+  "configSchema": [
+    { "key": "fillColor", "label": "Fill Color", "type": "color", "default": "#3b82f6" },
+    { "key": "trackColor", "label": "Track Color", "type": "color", "default": "#27272a" },
+    { "key": "heightPx", "label": "Bar Height", "type": "number", "default": 10, "min": 2, "max": 48 },
+    {
+      "key": "position",
+      "label": "Edge Position",
+      "type": "select",
+      "default": "bottom",
+      "options": ["bottom", "top"]
+    },
+    { "key": "showPercent", "label": "Show Percentage", "type": "boolean", "default": false }
+  ]
+}

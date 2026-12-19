@@ -1,0 +1,241 @@
+import type {FC} from 'react';
+import {AbsoluteFill, Img, Sequence} from 'remotion';
+import {buildProjectAssetUrl, resolveMediaUrl, type MediaAsset} from '../../types/media';
+import type {MotionDefinition} from '../../types/motion';
+import {
+  DEFAULT_PROJECT_SETTINGS,
+  isSafeMediaUrl,
+  type ProjectSettings,
+} from '../../types/project';
+import {
+  createDefaultTracks,
+  type ImageClip,
+  type MotionClip,
+  type TimelineTrack,
+} from '../../types/timeline';
+import {computeCompositionDurationInFrames} from '../../utils/validation';
+import {AnimatedImage} from '../components/AnimatedImage';
+import {AudioClipLayer} from '../components/AudioClipLayer';
+import {MotionRenderer} from '../components/MotionRenderer';
+import {VideoClipLayer} from '../components/VideoClipLayer';
+
+export type MainCompositionProps = {
+  settings?: ProjectSettings;
+  tracks?: TimelineTrack[];
+  imageClips?: ImageClip[];
+  motionClips?: MotionClip[];
+  motions?: MotionDefinition[];
+  assets?: MediaAsset[];
+  projectId?: string;
+  assetBaseUrl?: string;
+};
+
+function resolveEffectiveTracks(
+  tracks?: TimelineTrack[],
+  legacyImageClips?: ImageClip[],
+  legacyMotionClips?: MotionClip[],
+): TimelineTrack[] {
+  if (tracks && tracks.length > 0) {
+    return tracks;
+  }
+  const fallback = createDefaultTracks();
+  if (legacyImageClips && legacyImageClips.length > 0) {
+    const imgTrack = fallback.find((t) => t.type === 'image');
+    if (imgTrack) imgTrack.clips = legacyImageClips;
+  }
+  if (legacyMotionClips && legacyMotionClips.length > 0) {
+    const motionTrack = fallback.find((t) => t.type === 'motion');
+    if (motionTrack) motionTrack.clips = legacyMotionClips;
+  }
+  return fallback;
+}
+
+export const MainComposition: FC<MainCompositionProps> = ({
+  settings,
+  tracks,
+  imageClips,
+  motionClips,
+  motions = [],
+  assets = [],
+  projectId = 'default-project',
+  assetBaseUrl = '',
+}) => {
+  const resolvedSettings = settings ?? DEFAULT_PROJECT_SETTINGS;
+  const resolvedTracks = resolveEffectiveTracks(tracks, imageClips, motionClips);
+  const compositionDurationInFrames = computeCompositionDurationInFrames(
+    resolvedSettings,
+    resolvedTracks,
+  );
+
+  const rawBackgroundImage = resolvedSettings.backgroundImage.trim();
+  const hasValidBackgroundImage = rawBackgroundImage.length > 0 && isSafeMediaUrl(rawBackgroundImage);
+  const imageSrc = hasValidBackgroundImage ? resolveMediaUrl(rawBackgroundImage, assetBaseUrl) : '';
+  const assetMap = new Map(assets.map((asset) => [asset.id, asset]));
+  const motionMap = new Map(motions.map((motion) => [motion.id, motion]));
+
+  const imageTracks = resolvedTracks.filter((t) => t.type === 'image' && t.visible);
+  const videoTracks = resolvedTracks.filter((t) => t.type === 'video' && t.visible);
+  const motionTracks = resolvedTracks.filter((t) => t.type === 'motion' && t.visible);
+  const audioTracks = resolvedTracks.filter(
+    (t) =>
+      t.type === 'narration' || t.type === 'backgroundMusic' || t.type === 'sfx',
+  );
+
+  const clipToBounds = (startFrame: number, endFrame: number): number | null => {
+    if (!Number.isInteger(startFrame) || !Number.isInteger(endFrame)) return null;
+    if (startFrame < 0 || endFrame <= startFrame) return null;
+    if (startFrame >= compositionDurationInFrames) return null;
+    const clampedEnd = Math.min(endFrame, compositionDurationInFrames);
+    const dur = clampedEnd - startFrame;
+    return dur > 0 ? dur : null;
+  };
+
+  return (
+    <AbsoluteFill
+      style={{
+        backgroundColor: resolvedSettings.backgroundColor,
+      }}
+    >
+      {hasValidBackgroundImage ? (
+        <AbsoluteFill>
+          <Img
+            src={imageSrc}
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+            }}
+          />
+        </AbsoluteFill>
+      ) : null}
+
+      {imageTracks.flatMap((track) =>
+        track.clips.map((clip) => {
+          if (clip.kind !== 'image') return null;
+          const asset = assetMap.get(clip.assetId);
+          if (!asset || asset.type !== 'image' || asset.missing) {
+            return null;
+          }
+          const durationInFrames = clipToBounds(clip.startFrame, clip.endFrame);
+          if (!durationInFrames) return null;
+          const src = buildProjectAssetUrl(projectId, asset.relativePath, assetBaseUrl);
+          return (
+            <Sequence
+              key={clip.id}
+              from={clip.startFrame}
+              durationInFrames={durationInFrames}
+            >
+              <AnimatedImage
+                src={src}
+                clip={clip}
+                durationInFrames={clip.endFrame - clip.startFrame}
+              />
+            </Sequence>
+          );
+        }),
+      )}
+
+      {videoTracks.flatMap((track) =>
+        track.clips.map((clip) => {
+          if (clip.kind !== 'video') return null;
+          const asset = assetMap.get(clip.assetId);
+          if (!asset || asset.type !== 'video' || asset.missing) {
+            return null;
+          }
+          const durationInFrames = clipToBounds(clip.startFrame, clip.endFrame);
+          if (!durationInFrames) return null;
+          const src = buildProjectAssetUrl(projectId, asset.relativePath, assetBaseUrl);
+          return (
+            <Sequence
+              key={clip.id}
+              from={clip.startFrame}
+              durationInFrames={durationInFrames}
+            >
+              <VideoClipLayer
+                src={src}
+                clip={clip}
+                durationInFrames={clip.endFrame - clip.startFrame}
+                trackMuted={track.muted}
+              />
+            </Sequence>
+          );
+        }),
+      )}
+
+      {motionTracks.flatMap((track) =>
+        track.clips.map((clip) => {
+          if (clip.kind !== 'motion') return null;
+          const motionDef = motionMap.get(clip.motionId);
+          if (!motionDef) {
+            return null;
+          }
+          const durationInFrames = clipToBounds(clip.startFrame, clip.endFrame);
+          if (!durationInFrames) return null;
+          const motionProps = track.muted
+            ? {...clip.props, enableSound: false, soundVolume: 0}
+            : clip.props;
+          const tx = clip.position?.x ?? 0;
+          const ty = clip.position?.y ?? 0;
+          const sc = clip.scale ?? 1;
+          const hasTransform = tx !== 0 || ty !== 0 || sc !== 1;
+          return (
+            <Sequence
+              key={clip.id}
+              from={clip.startFrame}
+              durationInFrames={durationInFrames}
+            >
+              {hasTransform ? (
+                <AbsoluteFill
+                  style={{
+                    transform: `translate3d(${tx}px, ${ty}px, 0) scale(${sc})`,
+                    transformOrigin: 'center center',
+                    pointerEvents: 'none',
+                  }}
+                >
+                  <MotionRenderer
+                    motion={motionDef}
+                    motionProps={motionProps}
+                    assetBaseUrl={assetBaseUrl}
+                  />
+                </AbsoluteFill>
+              ) : (
+                <MotionRenderer
+                  motion={motionDef}
+                  motionProps={motionProps}
+                  assetBaseUrl={assetBaseUrl}
+                />
+              )}
+            </Sequence>
+          );
+        }),
+      )}
+
+      {audioTracks.flatMap((track) =>
+        track.clips.map((clip) => {
+          if (clip.kind !== 'audio') return null;
+          const asset = assetMap.get(clip.assetId);
+          if (!asset || asset.type !== 'audio' || asset.missing) {
+            return null;
+          }
+          const durationInFrames = clipToBounds(clip.startFrame, clip.endFrame);
+          if (!durationInFrames) return null;
+          const src = buildProjectAssetUrl(projectId, asset.relativePath, assetBaseUrl);
+          return (
+            <Sequence
+              key={clip.id}
+              from={clip.startFrame}
+              durationInFrames={durationInFrames}
+            >
+              <AudioClipLayer
+                src={src}
+                clip={clip}
+                durationInFrames={clip.endFrame - clip.startFrame}
+                trackMuted={track.muted}
+              />
+            </Sequence>
+          );
+        }),
+      )}
+    </AbsoluteFill>
+  );
+};

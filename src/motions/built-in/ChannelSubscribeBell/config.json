@@ -1,0 +1,23 @@
+{
+  "id": "ChannelSubscribeBell",
+  "name": "Channel Subscribe & Bell",
+  "description": "Channel card with avatar logo, name, and handle where a cursor clicks Subscribe, reveals the Notification Bell, and clicks it with synchronized chime audio.",
+  "category": "Social CTA",
+  "defaultDurationInFrames": 150,
+  "componentPath": "index.tsx",
+  "hasAudio": true,
+  "assets": ["assets/bell-chime.wav"],
+  "configSchema": [
+    { "key": "channelName", "label": "Channel Name", "type": "text", "default": "AutoVideo Studio" },
+    { "key": "channelHandle", "label": "Channel Address / Handle", "type": "text", "default": "@autovideostudio" },
+    { "key": "logoUrl", "label": "Channel Logo Image", "type": "file", "default": "" },
+    { "key": "subscribeLabel", "label": "Subscribe Label", "type": "text", "default": "Subscribe" },
+    { "key": "subscribedLabel", "label": "Subscribed Label", "type": "text", "default": "Subscribed" },
+    { "key": "cardBgColor", "label": "Card Background", "type": "color", "default": "#0f1117" },
+    { "key": "subscribeColor", "label": "Subscribe Button Color", "type": "color", "default": "#ef4444" },
+    { "key": "bellColor", "label": "Active Bell Color", "type": "color", "default": "#facc15" },
+    { "key": "textColor", "label": "Text Color", "type": "color", "default": "#f8fafc" },
+    { "key": "enableSound", "label": "Play Bell Sound", "type": "boolean", "default": true },
+    { "key": "soundVolume", "label": "Sound Volume", "type": "number", "default": 0.7, "min": 0, "max": 1, "step": 0.1 }
+  ]
+}

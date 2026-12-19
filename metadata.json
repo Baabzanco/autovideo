@@ -1,0 +1,6 @@
+{
+  "name": "AutoVideoGenerator Studio",
+  "description": "Programmatic video authoring and Remotion composition studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

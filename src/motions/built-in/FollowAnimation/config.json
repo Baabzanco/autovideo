@@ -1,0 +1,14 @@
+{
+  "id": "FollowAnimation",
+  "name": "Follow Pill",
+  "description": "Creator handle badge with animated Follow to Following transition.",
+  "category": "Social CTA",
+  "defaultDurationInFrames": 90,
+  "componentPath": "index.tsx",
+  "configSchema": [
+    { "key": "handle", "label": "Creator Handle", "type": "text", "default": "@studio_creator" },
+    { "key": "actionText", "label": "Action Text", "type": "text", "default": "Follow" },
+    { "key": "followedText", "label": "Followed Text", "type": "text", "default": "Following" },
+    { "key": "accentColor", "label": "Accent Color", "type": "color", "default": "#8b5cf6" }
+  ]
+}

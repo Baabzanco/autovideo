@@ -1,0 +1,14 @@
+{
+  "id": "LogoReveal",
+  "name": "Logo Reveal",
+  "description": "Centered brand mark and title reveal supporting optional custom logo asset.",
+  "category": "Branding",
+  "defaultDurationInFrames": 90,
+  "componentPath": "index.tsx",
+  "configSchema": [
+    { "key": "brandName", "label": "Brand Name", "type": "text", "default": "AutoVideo Studio" },
+    { "key": "tagline", "label": "Tagline", "type": "text", "default": "Motion Engine" },
+    { "key": "logoUrl", "label": "Logo Image", "type": "file", "default": "" },
+    { "key": "accentColor", "label": "Accent Color", "type": "color", "default": "#3b82f6" }
+  ]
+}

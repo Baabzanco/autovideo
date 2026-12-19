@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "projectId": "default-project",
+  "createdAt": "2026-12-19T10:36:44.356Z",
+  "updatedAt": "2026-12-19T11:48:00.000Z",
+  "settings": {
+    "name": "default-project",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "durationInFrames": 900,
+    "durationSeconds": 30,
+    "backgroundColor": "#0b0e14",
+    "backgroundImage": "",
+    "outputFormat": "mp4",
+    "quality": "high",
+    "audioSampleRate": 48000,
+    "durationPolicy": "fixed"
+  },
+  "assets": [
+    {
+      "id": "51a32f86-7ee1-478f-93a0-fd974ae9413b",
+      "name": "Untitled.png",
+      "type": "image",
+      "relativePath": "assets/Untitled.png",
+      "folder": "",
+      "width": 1920,
+      "height": 919,
+      "codec": "png",
+      "sizeBytes": 141250,
+      "importedAt": "2026-12-19T10:05:15.930Z"
+    }
+  ],
+  "tracks": [
+    {
+      "id": "track-image",
+      "type": "image",
+      "name": "Image",
+      "locked": false,
+      "muted": false,
+      "visible": true,
+      "clips": []
+    },
+    {
+      "id": "track-video",
+      "type": "video",
+      "name": "Video",
+      "locked": false,
+      "muted": false,
+      "visible": true,
+      "clips": []
+    },
+    {
+      "id": "track-motion",
+      "type": "motion",
+      "name": "Motion",
+      "locked": false,
+      "muted": false,
+      "visible": true,
+      "clips": []
+    },
+    {
+      "id": "track-narration",
+      "type": "narration",
+      "name": "Narration",
+      "locked": false,
+      "muted": false,
+      "visible": true,
+      "clips": []
+    },
+    {
+      "id": "track-backgroundMusic",
+      "type": "backgroundMusic",
+      "name": "Music",
+      "locked": false,
+      "muted": false,
+      "visible": true,
+      "clips": []
+    },
+    {
+      "id": "track-sfx",
+      "type": "sfx",
+      "name": "SFX",
+      "locked": false,
+      "muted": false,
+      "visible": true,
+      "clips": []
+    }
+  ],
+  "motionsUsed": [],
+  "timelineState": {
+    "currentFrame": 0,
+    "zoomPercent": 100,
+    "snapToFrames": true,
+    "smartMotionEnabled": true,
+    "selectedClipIds": []
+  }
+}
