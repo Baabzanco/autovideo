@@ -155,7 +155,7 @@ describe('Clip validation & image timeline parsing', () => {
   });
 
   it('randomly distributes all 6 zoom/pan presets with zero black-edge overflow and preserves explicit JSON motions', () => {
-    expect(MOTION_EASINGS).toEqual(['linear', 'easeInOut']);
+    expect(MOTION_EASINGS).toEqual(['linear']);
     expect(RANDOMIZABLE_IMAGE_MOTION_TYPES).toEqual([
       'zoomIn',
       'zoomOut',
@@ -174,7 +174,7 @@ describe('Clip validation & image timeline parsing', () => {
       endFrame: (i + 1) * 90,
       fitMode: 'cover',
       motionType: 'static',
-      motionParams: {intensity: 0.16, easing: 'easeInOut'},
+      motionParams: {intensity: 0.16, easing: 'linear'},
       position: {x: 0, y: 0},
       scale: 1,
     }));
@@ -185,7 +185,7 @@ describe('Clip validation & image timeline parsing', () => {
       expect(randomized[i].motionType).not.toBe(randomized[i - 1].motionType);
     }
     for (const clip of randomized) {
-      expect(['linear', 'easeInOut']).toContain(clip.motionParams.easing);
+      expect(clip.motionParams.easing).toBe('linear');
     }
 
     for (const type of RANDOMIZABLE_IMAGE_MOTION_TYPES) {
@@ -200,7 +200,7 @@ describe('Clip validation & image timeline parsing', () => {
 
     const picked = pickRandomImageMotion({exclude: ['zoomIn', 'zoomOut']});
     expect(['zoomIn', 'zoomOut']).not.toContain(picked.motionType);
-    expect(['linear', 'easeInOut']).toContain(picked.easing);
+    expect(picked.easing).toBe('linear');
 
     const parsedExplicit = parseImageTimelineJson(
       {
@@ -210,13 +210,13 @@ describe('Clip validation & image timeline parsing', () => {
             start: 0,
             end: 2,
             motionType: 'zoomOut',
-            motionParams: {easing: 'easeIn'},
+            motionParams: {easing: 'linear'},
           },
           {
             file: 'slide2.png',
             start: 2,
             end: 4,
-            motionParams: {easing: 'easeOut'},
+            motionParams: {easing: 'linear'},
           },
         ],
       },
@@ -225,10 +225,10 @@ describe('Clip validation & image timeline parsing', () => {
       {smartMotion: true},
     );
     expect(parsedExplicit.clips[0].motionType).toBe('zoomOut');
-    expect(parsedExplicit.clips[0].motionParams.easing).toBe('easeInOut');
+    expect(parsedExplicit.clips[0].motionParams.easing).toBe('linear');
     expect(parsedExplicit.clips[1].motionType).not.toBe('static');
     expect(parsedExplicit.clips[1].motionType).not.toBe('zoomOut');
-    expect(['linear', 'easeInOut']).toContain(parsedExplicit.clips[1].motionParams.easing);
+    expect(parsedExplicit.clips[1].motionParams.easing).toBe('linear');
   });
 });
 

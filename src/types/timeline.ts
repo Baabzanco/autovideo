@@ -91,13 +91,8 @@ export const IMAGE_MOTION_SHORT_LABELS: Record<ImageMotionType, string> = {
 export const IMAGE_FIT_MODES = ['cover', 'contain', 'stretch', 'custom'] as const;
 export type ImageFitMode = (typeof IMAGE_FIT_MODES)[number];
 
-export const MOTION_EASINGS = ['linear', 'easeInOut'] as const;
+export const MOTION_EASINGS = ['linear'] as const;
 export type MotionEasing = (typeof MOTION_EASINGS)[number];
-
-export const MOTION_EASING_LABELS: Record<MotionEasing, string> = {
-  linear: 'Linear',
-  easeInOut: 'Ease In Out',
-};
 
 export interface ImageMotionParams {
   intensity?: number;

@@ -12,7 +12,6 @@ import {
   IMAGE_MOTION_LABELS,
   IMAGE_MOTION_TYPES,
   MOTION_EASINGS,
-  MOTION_EASING_LABELS,
   type AudioClip,
   type ImageClip,
   type ImageFitMode,
@@ -51,7 +50,7 @@ const MOTION_TYPE_OPTIONS = IMAGE_MOTION_TYPES.map((motion) => ({
 
 const EASING_OPTIONS = MOTION_EASINGS.map((easing) => ({
   value: easing,
-  label: MOTION_EASING_LABELS[easing],
+  label: 'Linear',
 }));
 
 export interface InspectorPanelProps {
@@ -841,11 +840,7 @@ export function InspectorPanel({
                       label="Easing"
                       disabled={isTrackLocked}
                       options={EASING_OPTIONS}
-                      value={
-                        selectedImageClip.motionParams.easing === 'linear'
-                          ? 'linear'
-                          : 'easeInOut'
-                      }
+                      value="linear"
                       onChange={(event) =>
                         updateClip(selectedImageClip.id, {
                           motionParams: {easing: event.target.value as MotionEasing},

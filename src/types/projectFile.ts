@@ -19,10 +19,7 @@ export const CURRENT_PROJECT_SCHEMA_VERSION = 1 as const;
 
 export const imageMotionParamsSchema = z.object({
   intensity: z.number().finite().optional(),
-  easing: z.preprocess(
-    (val) => (val === 'easeIn' || val === 'easeOut' ? 'easeInOut' : val),
-    z.enum(MOTION_EASINGS).optional(),
-  ),
+  easing: z.preprocess(() => 'linear', z.enum(MOTION_EASINGS).optional()),
   startScale: z.number().finite().optional(),
   endScale: z.number().finite().optional(),
   startX: z.number().finite().optional(),

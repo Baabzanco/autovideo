@@ -15,21 +15,17 @@ import {
 import {secondsToFrames, validateFrameRange} from '../utils/timing';
 
 const RANDOM_MOTION_EASINGS: ReadonlyArray<MotionEasing> = [
-  'easeInOut',
   'linear',
 ];
 
-export function normalizeMotionEasing(easing?: unknown): MotionEasing {
-  return easing === 'linear' ? 'linear' : 'easeInOut';
+export function normalizeMotionEasing(_easing?: unknown): MotionEasing {
+  return 'linear';
 }
 
 const imageMotionParamsSchema = z
   .object({
     intensity: z.number().min(0).max(1).optional(),
-    easing: z.preprocess(
-      (val) => (val === 'easeIn' || val === 'easeOut' ? 'easeInOut' : val),
-      z.enum(MOTION_EASINGS).optional(),
-    ),
+    easing: z.preprocess(() => 'linear', z.enum(MOTION_EASINGS).optional()),
     startScale: z.number().positive().max(10).optional(),
     endScale: z.number().positive().max(10).optional(),
     startX: z.number().finite().optional(),
@@ -378,7 +374,7 @@ function shuffleArray<T>(items: ReadonlyArray<T>, rng: () => number): T[] {
 }
 
 function randomIntensity(rng: () => number): number {
-  return Math.round((0.12 + rng() * 0.1) * 100) / 100;
+  return Math.round((0.04 + rng() * 0.04) * 100) / 100;
 }
 
 /**
@@ -402,9 +398,7 @@ export function pickRandomImageMotion(options: {
       : useRandomParams
         ? randomIntensity(rng)
         : 0.16;
-  const easing = useRandomParams
-    ? (RANDOM_MOTION_EASINGS[Math.floor(rng() * RANDOM_MOTION_EASINGS.length)] ?? 'easeInOut')
-    : 'easeInOut';
+  const easing = 'linear';
 
   return {motionType, intensity, easing};
 }

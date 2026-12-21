@@ -475,9 +475,7 @@ export const useProjectStore = create<ProjectStoreState>((rawSet, get) => {
       if (imgClips.length === 0) return track;
 
       const hasStatic = imgClips.some((c) => c.motionType === 'static');
-      const hasInvalidEasing = imgClips.some(
-        (c) => c.motionParams.easing !== 'linear' && c.motionParams.easing !== 'easeInOut',
-      );
+      const hasInvalidEasing = imgClips.some((c) => c.motionParams.easing !== 'linear');
       if (!hasStatic && !hasInvalidEasing) return track;
 
       changed = true;

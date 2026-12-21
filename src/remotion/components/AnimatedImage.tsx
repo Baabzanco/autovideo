@@ -47,15 +47,15 @@ export function resolveImageMotionKeyframes(
   motionType: ImageMotionType,
   motionParams: ImageMotionParams = {},
 ): ResolvedImageMotionKeyframes {
-  const intensity = clamp(motionParams.intensity ?? 0.16, 0, 0.6);
+  const intensity = clamp(motionParams.intensity ?? 0.06, 0, 0.3);
   const fullScale = 1 + intensity;
   const fullPan = maxSafePanPercent(fullScale);
 
   // Directional zoom-in starts slightly zoomed so panning starts immediately with zero black borders.
-  const dirStartScale = 1 + intensity * 0.6;
-  const dirEndScale = 1 + intensity * 1.45;
+  const dirStartScale = 1 + intensity * 0.5;
+  const dirEndScale = 1 + intensity * 1.25;
   const dirStartPan = maxSafePanPercent(dirStartScale);
-  const dirEndPan = maxSafePanPercent(dirEndScale) * 0.35;
+  const dirEndPan = maxSafePanPercent(dirEndScale) * 0.25;
 
   switch (motionType) {
     case 'zoomIn':
@@ -174,8 +174,8 @@ export function resolveImageMotionKeyframes(
   }
 }
 
-function resolveEasing(easing?: MotionEasing): (t: number) => number {
-  return easing === 'linear' ? Easing.linear : Easing.inOut(Easing.cubic);
+function resolveEasing(_easing?: MotionEasing): (t: number) => number {
+  return Easing.linear;
 }
 
 export const AnimatedImage: FC<AnimatedImageProps> = ({

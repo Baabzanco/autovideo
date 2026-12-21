@@ -1332,7 +1332,7 @@ var IMAGE_MOTION_TYPES = [
   "custom"
 ];
 var IMAGE_FIT_MODES = ["cover", "contain", "stretch", "custom"];
-var MOTION_EASINGS = ["linear", "easeIn", "easeOut", "easeInOut"];
+var MOTION_EASINGS = ["linear", "easeInOut"];
 function createDefaultTracks() {
   return [
     {
@@ -1396,7 +1396,10 @@ function createDefaultTracks() {
 var CURRENT_PROJECT_SCHEMA_VERSION = 1;
 var imageMotionParamsSchema = z4.object({
   intensity: z4.number().finite().optional(),
-  easing: z4.enum(MOTION_EASINGS).optional(),
+  easing: z4.preprocess(
+    (val) => val === "easeIn" || val === "easeOut" ? "easeInOut" : val,
+    z4.enum(MOTION_EASINGS).optional()
+  ),
   startScale: z4.number().finite().optional(),
   endScale: z4.number().finite().optional(),
   startX: z4.number().finite().optional(),
@@ -1473,7 +1476,7 @@ var timelineStateSchema = z4.object({
   currentFrame: z4.number().int().min(0).default(0),
   zoomPercent: z4.number().finite().min(25).max(400).default(100),
   snapToFrames: z4.boolean().default(true),
-  smartMotionEnabled: z4.boolean().default(false),
+  smartMotionEnabled: z4.boolean().default(true),
   selectedClipIds: z4.array(z4.string()).default([])
 });
 var motionReferenceSchema = z4.object({
@@ -1658,7 +1661,7 @@ async function readProject(rawProjectId) {
         currentFrame: 0,
         zoomPercent: 100,
         snapToFrames: true,
-        smartMotionEnabled: false,
+        smartMotionEnabled: true,
         selectedClipIds: []
       }
     };
@@ -2689,6 +2692,8 @@ async function startRenderJob(input) {
         job.publicState.stage = "Rendering frames & encoding MP4";
         emitJobUpdate(job);
         const codecOpts = getCodecOptions(outputFormat, quality);
+        let lastEmitAt = 0;
+        let lastStitchStage = null;
         await renderMedia({
           composition,
           serveUrl,
@@ -2706,7 +2711,13 @@ async function startRenderJob(input) {
             job.publicState.renderedFrames = renderedFrames;
             job.publicState.encodedFrames = encodedFrames;
             job.publicState.stage = stitchStage === "muxing" ? "Muxing audio and video" : `Rendering frame ${Math.min(validation.totalFramesToRender, renderedFrames)}/${validation.totalFramesToRender}`;
-            emitJobUpdate(job);
+            const nowMs = Date.now();
+            const stageChanged = stitchStage !== lastStitchStage;
+            if (stageChanged || stitchStage === "muxing" || job.publicState.progress >= 1 || nowMs - lastEmitAt >= 150) {
+              lastEmitAt = nowMs;
+              lastStitchStage = stitchStage ?? null;
+              emitJobUpdate(job);
+            }
           }
         });
       });
@@ -2828,8 +2839,10 @@ renderRouter.get("/:jobId/events", (req, res) => {
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
   res.flushHeaders?.();
   const sendState = (state) => {
+    if (res.writableEnded || res.destroyed) return;
     res.write(`data: ${JSON.stringify(state)}
 
 `);
@@ -2843,7 +2856,9 @@ renderRouter.get("/:jobId/events", (req, res) => {
     sendState(nextState);
     if (nextState.status === "completed" || nextState.status === "failed" || nextState.status === "cancelled") {
       unsubscribe?.();
-      res.end();
+      if (!res.writableEnded && !res.destroyed) {
+        res.end();
+      }
     }
   });
   req.on("close", () => {
@@ -3052,7 +3067,7 @@ fs10.mkdirSync(projectsDir, { recursive: true });
 fs10.mkdirSync(publicAssetsDir, { recursive: true });
 fs10.mkdirSync(CUSTOM_MOTIONS_DIR, { recursive: true });
 app.use(cors2());
-app.use(express2.json({ limit: "10mb" }));
+app.use(express2.json({ limit: "25mb" }));
 app.use("/projects", express2.static(projectsDir));
 app.use("/public/assets", express2.static(publicAssetsDir));
 app.use("/assets", express2.static(publicAssetsDir));
@@ -3082,6 +3097,28 @@ if (!isDevPortFlag && fs10.existsSync(distIndexPath)) {
     res.sendFile(distIndexPath);
   });
 }
+app.all("/api/*", (req, res) => {
+  res.status(404).json({ error: `API endpoint not found: ${req.method} ${req.path}` });
+});
+app.use((err, req, res, _next) => {
+  const typed = err;
+  const status = typeof typed?.status === "number" ? typed.status : typeof typed?.statusCode === "number" ? typed.statusCode : 500;
+  let message = typed?.message || "Unexpected server error.";
+  if (typed?.type === "entity.too.large") {
+    message = "Request payload is too large.";
+  } else if (err instanceof SyntaxError && status === 400) {
+    message = "Invalid JSON request body.";
+  }
+  if (res.headersSent) {
+    res.end();
+    return;
+  }
+  if (req.path.startsWith("/api")) {
+    res.status(status).json({ error: message });
+    return;
+  }
+  res.status(status).type("text/plain").send(message);
+});
 app.listen(port, "0.0.0.0", () => {
   setActiveServerPort(port);
   console.log(`AutoVideoGenerator Studio server listening on http://localhost:${port}`);
