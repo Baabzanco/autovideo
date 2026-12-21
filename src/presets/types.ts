@@ -107,11 +107,18 @@ export interface PresetCompatibility {
 
 export type CubicBezierTuple = [number, number, number, number];
 
+export interface TargetKeyframe {
+  frame: number;
+  x: number;
+  y: number;
+}
+
 export type PresetParamValue =
   | string
   | number
   | boolean
   | CubicBezierTuple
+  | TargetKeyframe[]
   | null
   | undefined;
 

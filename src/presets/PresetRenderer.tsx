@@ -6,6 +6,8 @@ import {
   SampleSceneArtwork,
   type RenderVideoFn,
 } from './BeforeAfterRenderer';
+import {CALLOUT_PRESET_IDS} from './calloutDefinitions';
+import {CalloutRenderer} from './calloutRenderer';
 import {clamp, clamp01, parseBoolean, parseNumber, parseString} from './easing';
 import {mergePresetDefaults} from './registry';
 import type {MotionPresetDefinition, PresetParams} from './types';
@@ -64,6 +66,7 @@ export interface PresetRendererProps {
   assets?: ReadonlyArray<MediaAsset>;
   resolveAssetUrl?: (asset: MediaAsset) => string;
   renderVideo?: RenderVideoFn;
+  renderUnderlay?: () => React.ReactNode;
 }
 
 export const PresetRenderer: React.FC<PresetRendererProps> = ({
@@ -78,6 +81,7 @@ export const PresetRenderer: React.FC<PresetRendererProps> = ({
   assets = [],
   resolveAssetUrl,
   renderVideo,
+  renderUnderlay,
 }) => {
   const params: PresetParams = mergePresetDefaults(preset, rawParams);
   const effectiveId = preset.isUserPreset && preset.sourcePresetId ? preset.sourcePresetId : preset.id;
@@ -407,156 +411,32 @@ export const PresetRenderer: React.FC<PresetRendererProps> = ({
     );
   }
 
-  // ── ANIMATED CALLOUTS ─────────────────────────────────────────────────────
-  if (effectiveId === 'callout-pointer-card') {
-    const badgeText = parseString(params.badgeText, '01');
-    const title = parseString(params.title, 'Callout Title');
-    const subtitle = parseString(params.subtitle, '');
-    const targetX = clamp(parseNumber(params.targetX, 28), 5, 95);
-    const targetY = clamp(parseNumber(params.targetY, 62), 5, 95);
-    const badgeIconUrl = resolveMediaUrl(params.badgeIcon);
-    const pulse = 1 + 0.25 * Math.sin(evalState.timelineProgress * Math.PI * 6);
-    const lineDraw = clamp01(evalState.enterProgress * 1.25);
-
+  // ── ANIMATED CALLOUTS (8 Modular Presets) ─────────────────────────────────
+  if (CALLOUT_PRESET_IDS.has(effectiveId)) {
     return (
-      <div style={outerStyle}>
-        {/* Anchor Dot + Leader line */}
-        <svg
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          style={{position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: opacity * evalState.clampedPresence}}
-        >
-          <line
-            x1={targetX}
-            y1={targetY}
-            x2={targetX + (50 + posX - targetX) * lineDraw}
-            y2={targetY + (50 + posY - targetY) * lineDraw}
-            stroke={accentColor}
-            strokeWidth={0.45}
-            strokeDasharray="1.5 1"
-          />
-          <circle cx={targetX} cy={targetY} r={1.8 * pulse} fill={hexToRgba(accentColor, 0.35)} />
-          <circle cx={targetX} cy={targetY} r={1.05} fill={accentColor} />
-        </svg>
-
-        <div
-          style={{
-            ...cardSurfaceStyle,
-            ...transformStyle,
-            width: `${widthPct}%`,
-            maxWidth: `${widthPct}%`,
-            padding: `${20 * unitScale}px ${24 * unitScale}px`,
-            display: 'flex',
-            alignItems: 'center',
-            gap: `${16 * unitScale}px`,
-          }}
-        >
-          <div
-            style={{
-              width: `${46 * unitScale}px`,
-              height: `${46 * unitScale}px`,
-              borderRadius: `${12 * unitScale}px`,
-              background: gradient,
-              flexShrink: 0,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#ffffff',
-              fontWeight: 800,
-              fontSize: `${18 * unitScale}px`,
-              overflow: 'hidden',
-            }}
-          >
-            {badgeIconUrl ? (
-              <img src={badgeIconUrl} alt="" style={{width: '100%', height: '100%', objectFit: 'cover'}} />
-            ) : (
-              badgeText
-            )}
-          </div>
-          <div style={{minWidth: 0, flex: 1}}>
-            <div style={{...textStyle}}>{title}</div>
-            {subtitle && (
-              <div
-                style={{
-                  ...textStyle,
-                  fontSize: `${Math.max(9, fontSize * 0.6)}px`,
-                  fontWeight: '400',
-                  opacity: 0.82,
-                  marginTop: `${4 * unitScale}px`,
-                }}
-              >
-                {subtitle}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (effectiveId === 'callout-highlight-ring') {
-    const label = parseString(params.label, 'FOCUS');
-    const title = parseString(params.title, 'Key Detail');
-    const ringSize = parseNumber(params.ringSize, 108) * unitScale;
-    const showPulse = parseBoolean(params.showPulse, true);
-    const pulse = showPulse ? 1 + 0.14 * Math.sin(evalState.timelineProgress * Math.PI * 6) : 1;
-
-    return (
-      <div style={outerStyle}>
-        <div
-          style={{
-            ...transformStyle,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: `${14 * unitScale}px`,
-          }}
-        >
-          <div
-            style={{
-              position: 'relative',
-              width: ringSize,
-              height: ringSize,
-              borderRadius: '999px',
-              border: `${Math.max(2, borderWidth * 1.4)}px solid ${accentColor}`,
-              boxShadow: `0 0 ${28 * unitScale}px ${hexToRgba(accentColor, 0.55)}`,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            {showPulse && (
-              <div
-                style={{
-                  position: 'absolute',
-                  inset: `${-10 * unitScale}px`,
-                  borderRadius: '999px',
-                  border: `${Math.max(1.5, unitScale * 2)}px solid ${hexToRgba(accentColor, 0.45)}`,
-                  transform: `scale(${pulse})`,
-                }}
-              />
-            )}
-            <span
-              style={{
-                ...textStyle,
-                fontSize: `${Math.max(8, 13 * unitScale)}px`,
-                letterSpacing: '0.16em',
-                color: accentColor,
-              }}
-            >
-              {label}
-            </span>
-          </div>
-          <div
-            style={{
-              ...cardSurfaceStyle,
-              padding: `${10 * unitScale}px ${20 * unitScale}px`,
-            }}
-          >
-            <span style={{...textStyle}}>{title}</span>
-          </div>
-        </div>
-      </div>
+      <CalloutRenderer
+        presetId={effectiveId}
+        params={params}
+        evalState={evalState}
+        localFrame={localFrame}
+        totalFrames={totalFrames}
+        fps={fps}
+        width={width}
+        height={height}
+        unitScale={unitScale}
+        mode={mode}
+        textStyle={textStyle}
+        accentColor={accentColor}
+        bgColor={bgColor}
+        bgOpacity={bgOpacity}
+        borderColor={borderColor}
+        borderWidth={borderWidth}
+        cornerRadius={cornerRadius}
+        shadowStrength={shadowStrength}
+        backdropBlur={backdropBlur}
+        opacity={opacity}
+        renderUnderlay={renderUnderlay}
+      />
     );
   }
 

@@ -1,4 +1,5 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
+import {SampleSceneArtwork} from '../../presets/BeforeAfterRenderer';
 import {PresetRenderer} from '../../presets/PresetRenderer';
 import type {MotionPresetDefinition} from '../../presets/types';
 
@@ -233,6 +234,11 @@ export const PresetPreviewCanvas: React.FC<PresetPreviewCanvasProps> = ({
                 : 'radial-gradient(circle at 25% 20%, rgba(164,144,194,0.16), transparent 55%), linear-gradient(145deg, #1b1228 0%, #2b1e3e 100%)',
           }}
         >
+          {preset.category === 'Animated Callouts' ? (
+            <div style={{position: 'absolute', inset: 0, opacity: 0.92}}>
+              <SampleSceneArtwork variant="after" />
+            </div>
+          ) : null}
           <PresetRenderer
             preset={preset}
             localFrame={displayFrame}

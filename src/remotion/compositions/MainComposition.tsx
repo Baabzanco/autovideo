@@ -1,4 +1,4 @@
-import type {FC} from 'react';
+import type {FC, ReactNode} from 'react';
 import {AbsoluteFill, Img, Sequence, Video, useCurrentFrame, useVideoConfig} from 'remotion';
 import {PresetRenderer} from '../../presets/PresetRenderer';
 import {getPresetById} from '../../presets/registry';
@@ -42,7 +42,8 @@ const PresetSequenceLayer: FC<{
   projectId: string;
   assetBaseUrl: string;
   trackMuted?: boolean;
-}> = ({preset, clip, totalFrames, assets, projectId, assetBaseUrl, trackMuted = false}) => {
+  renderUnderlay?: () => ReactNode;
+}> = ({preset, clip, totalFrames, assets, projectId, assetBaseUrl, trackMuted = false, renderUnderlay}) => {
   const localFrame = useCurrentFrame();
   const {fps, width, height} = useVideoConfig();
 
@@ -66,6 +67,7 @@ const PresetSequenceLayer: FC<{
       mode="stage"
       assets={assets}
       resolveAssetUrl={resolveAssetUrl}
+      renderUnderlay={renderUnderlay}
       renderVideo={({src, offsetFrames, muted, style, className}) => (
         <Video
           src={src}
@@ -159,12 +161,12 @@ export const MainComposition: FC<MainCompositionProps> = ({
     return dur > 0 ? dur : null;
   };
 
-  return (
-    <AbsoluteFill
-      style={{
-        backgroundColor: resolvedSettings.backgroundColor,
-      }}
-    >
+  /**
+   * Renders underlying media layers (background, images, videos, non-preset motions).
+   * Used both for the main stage and (muted, non-recursively) inside Magnifying Lens callouts.
+   */
+  const renderBaseMediaLayers = (forceMuteAll: boolean, clipStartOffset = 0) => (
+    <AbsoluteFill style={{backgroundColor: resolvedSettings.backgroundColor}}>
       {hasValidBackgroundImage ? (
         <AbsoluteFill>
           <Img
@@ -191,7 +193,7 @@ export const MainComposition: FC<MainCompositionProps> = ({
           return (
             <Sequence
               key={clip.id}
-              from={clip.startFrame}
+              from={clip.startFrame - clipStartOffset}
               durationInFrames={durationInFrames}
             >
               <AnimatedImage
@@ -217,14 +219,14 @@ export const MainComposition: FC<MainCompositionProps> = ({
           return (
             <Sequence
               key={clip.id}
-              from={clip.startFrame}
+              from={clip.startFrame - clipStartOffset}
               durationInFrames={durationInFrames}
             >
               <VideoClipLayer
                 src={src}
                 clip={clip}
                 durationInFrames={clip.endFrame - clip.startFrame}
-                trackMuted={track.muted}
+                trackMuted={forceMuteAll || track.muted}
               />
             </Sequence>
           );
@@ -240,9 +242,10 @@ export const MainComposition: FC<MainCompositionProps> = ({
           }
           const durationInFrames = clipToBounds(clip.startFrame, clip.endFrame);
           if (!durationInFrames) return null;
-          const motionProps = track.muted
-            ? {...clip.props, enableSound: false, soundVolume: 0}
-            : clip.props;
+          const motionProps =
+            forceMuteAll || track.muted
+              ? {...clip.props, enableSound: false, soundVolume: 0}
+              : clip.props;
           const tx = clip.position?.x ?? 0;
           const ty = clip.position?.y ?? 0;
           const sc = clip.scale ?? 1;
@@ -250,7 +253,7 @@ export const MainComposition: FC<MainCompositionProps> = ({
           return (
             <Sequence
               key={clip.id}
-              from={clip.startFrame}
+              from={clip.startFrame - clipStartOffset}
               durationInFrames={durationInFrames}
             >
               {hasTransform ? (
@@ -278,6 +281,16 @@ export const MainComposition: FC<MainCompositionProps> = ({
           );
         }),
       )}
+    </AbsoluteFill>
+  );
+
+  return (
+    <AbsoluteFill
+      style={{
+        backgroundColor: resolvedSettings.backgroundColor,
+      }}
+    >
+      {renderBaseMediaLayers(false, 0)}
 
       {/* Schema-driven Motion Presets & Transitions across all visible visual tracks */}
       {visibleVisualTracks.flatMap((track) =>
@@ -287,6 +300,9 @@ export const MainComposition: FC<MainCompositionProps> = ({
           if (!presetDef) return null;
           const durationInFrames = clipToBounds(clip.startFrame, clip.endFrame);
           if (!durationInFrames) return null;
+          const needsUnderlay =
+            presetDef.id === 'callout-magnifying-lens' ||
+            presetDef.sourcePresetId === 'callout-magnifying-lens';
           return (
             <Sequence
               key={clip.id}
@@ -301,6 +317,9 @@ export const MainComposition: FC<MainCompositionProps> = ({
                 projectId={projectId}
                 assetBaseUrl={assetBaseUrl}
                 trackMuted={track.muted}
+                renderUnderlay={
+                  needsUnderlay ? () => renderBaseMediaLayers(true, clip.startFrame) : undefined
+                }
               />
             </Sequence>
           );

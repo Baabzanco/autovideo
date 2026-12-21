@@ -309,7 +309,13 @@ export interface ProjectStoreState {
     trackId?: string,
     options?: {alignment?: TransitionAlignment; durationInFrames?: number; boundaryFrame?: number},
   ) => MotionClip | null;
+  pushHistorySnapshot: () => void;
   updatePresetClipParam: (clipId: string, key: string, value: unknown) => UpdateSettingsResult;
+  updatePresetClipParams: (
+    clipId: string,
+    patch: Record<string, unknown>,
+    options?: {recordHistory?: boolean},
+  ) => UpdateSettingsResult;
   updatePresetTransition: (
     clipId: string,
     patch: {durationInFrames?: number; alignment?: TransitionAlignment},
@@ -2504,7 +2510,20 @@ export const useProjectStore = create<ProjectStoreState>((rawSet, get) => {
     return clip;
   },
 
+  pushHistorySnapshot: () => {
+    const state = get();
+    const snapshot = {tracks: state.tracks, selectedClipIds: state.selectedClipIds};
+    rawSet({
+      historyPast: [...state.historyPast.slice(-49), snapshot],
+      historyFuture: [],
+    });
+  },
+
   updatePresetClipParam: (clipId, key, value) => {
+    return get().updatePresetClipParams(clipId, {[key]: value}, {recordHistory: true});
+  },
+
+  updatePresetClipParams: (clipId, patch, options) => {
     const state = get();
     const located = findClipInTracks(state.tracks, clipId);
     if (!located || located.clip.kind !== 'motion') {
@@ -2514,12 +2533,13 @@ export const useProjectStore = create<ProjectStoreState>((rawSet, get) => {
       return {ok: false, error: `Track "${located.track.name}" is locked.`};
     }
     const target = located.clip;
-    const nextParams = {...(target.presetParams ?? {}), [key]: value};
+    const nextParams = {...(target.presetParams ?? {}), ...patch};
 
     let nextEndFrame = target.endFrame;
     let nextTransition = target.transition;
-    if (key === 'totalDuration' && typeof value === 'number' && Number.isFinite(value) && value >= 0.2) {
-      const nextDurFrames = Math.max(1, Math.round(value * Math.max(1, state.settings.fps)));
+    const durVal = patch.totalDuration;
+    if (typeof durVal === 'number' && Number.isFinite(durVal) && durVal >= 0.2) {
+      const nextDurFrames = Math.max(1, Math.round(durVal * Math.max(1, state.settings.fps)));
       nextEndFrame = target.startFrame + nextDurFrames;
       if (target.isTransition && target.transition) {
         nextTransition = {...target.transition, durationInFrames: nextDurFrames};
@@ -2538,7 +2558,17 @@ export const useProjectStore = create<ProjectStoreState>((rawSet, get) => {
         ? {...track, clips: track.clips.map((c) => (c.id === clipId ? updatedClip : c))}
         : track,
     );
-    set({tracks: nextTracks});
+
+    if (options?.recordHistory !== false) {
+      const snapshot = {tracks: state.tracks, selectedClipIds: state.selectedClipIds};
+      set({
+        tracks: nextTracks,
+        historyPast: [...state.historyPast.slice(-49), snapshot],
+        historyFuture: [],
+      });
+    } else {
+      set({tracks: nextTracks});
+    }
     return {ok: true};
   },
 

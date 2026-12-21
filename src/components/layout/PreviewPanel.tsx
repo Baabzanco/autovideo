@@ -8,10 +8,12 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
+import {CALLOUT_PRESET_IDS} from '../../presets/calloutDefinitions';
 import {getBuiltInPresets} from '../../presets/registry';
 import {MainComposition} from '../../remotion/compositions/MainComposition';
 import {useProjectStore} from '../../store/projectStore';
 import type {MotionClip, TimelineTrack} from '../../types/timeline';
+import {CalloutCanvasHandles} from './CalloutCanvasHandles';
 import {clampFrame, formatSecondsFixed} from '../../utils/timing';
 import {validateTimeline} from '../../utils/validation';
 import {
@@ -520,8 +522,8 @@ export function PreviewPanel() {
                 </>
               ) : null}
 
-              {/* Subtle reticle showing current offset anchor of active selected motion */}
-              {targetMotionEntry ? (
+              {/* Subtle reticle showing current offset anchor of active selected motion (hidden when callout handles are active) */}
+              {targetMotionEntry && !CALLOUT_PRESET_IDS.has(targetMotionEntry.clip.presetId ?? '') ? (
                 <div
                   aria-hidden="true"
                   style={{left: `${anchorLeftPct}%`, top: `${anchorTopPct}%`}}
@@ -535,10 +537,23 @@ export function PreviewPanel() {
                 </div>
               ) : null}
 
+              {/* Interactive Direct-Manipulation Callout Handles */}
+              {targetMotionEntry &&
+              targetMotionEntry.clip.presetId &&
+              CALLOUT_PRESET_IDS.has(targetMotionEntry.clip.presetId) ? (
+                <CalloutCanvasHandles
+                  clip={targetMotionEntry.clip}
+                  containerRef={previewFrameRef}
+                  compositionWidth={settings.width}
+                  compositionHeight={settings.height}
+                  locked={targetMotionEntry.track.locked}
+                />
+              ) : null}
+
               {/* Active motion selector bar + coordinates */}
               <div
                 onPointerDown={(e) => e.stopPropagation()}
-                className="absolute top-2 left-2 right-2 flex items-center justify-between gap-2 pointer-events-none"
+                className="absolute top-2 left-2 right-2 flex items-center justify-between gap-2 pointer-events-none z-30"
               >
                 <div className="flex items-center gap-1 flex-wrap pointer-events-auto">
                   {activeMotionEntries.map((entry) => {
@@ -583,7 +598,9 @@ export function PreviewPanel() {
                       </button>
                     ) : null}
                     <span className="px-2 py-0.5 rounded-[var(--studio-radius-sm)] bg-black/55 border border-white/10 text-[10px] text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
-                      Drag on stage to move
+                      {CALLOUT_PRESET_IDS.has(targetMotionEntry.clip.presetId ?? '')
+                        ? 'Drag handles to adjust'
+                        : 'Drag on stage to move'}
                     </span>
                   </div>
                 ) : null}

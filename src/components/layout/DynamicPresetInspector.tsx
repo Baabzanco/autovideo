@@ -1,4 +1,6 @@
 import React, {useMemo, useState} from 'react';
+import {CALLOUT_TARGET_KEY_MAP} from '../../presets/calloutDefinitions';
+import {parseTargetKeyframes} from '../../presets/calloutRenderer';
 import {parseBezier, parseBoolean, parseNumber, parseString} from '../../presets/easing';
 import {getPresetById, mergePresetDefaults} from '../../presets/registry';
 import {
@@ -7,6 +9,7 @@ import {
   type CubicBezierTuple,
   type PresetParameterField,
   type PresetSection,
+  type TargetKeyframe,
   type TransitionAlignment,
 } from '../../presets/types';
 import {useProjectStore} from '../../store/projectStore';
@@ -26,6 +29,8 @@ export const DynamicPresetInspector: React.FC<DynamicPresetInspectorProps> = ({
   const settings = useProjectStore((state) => state.settings);
   const assets = useProjectStore((state) => state.assets);
   const userPresets = useProjectStore((state) => state.userPresets);
+  const currentFrame = useProjectStore((state) => state.currentFrame);
+  const setCurrentFrame = useProjectStore((state) => state.setCurrentFrame);
   const updatePresetClipParam = useProjectStore((state) => state.updatePresetClipParam);
   const updatePresetTransition = useProjectStore((state) => state.updatePresetTransition);
   const resetPresetClipSection = useProjectStore((state) => state.resetPresetClipSection);
@@ -483,6 +488,97 @@ export const DynamicPresetInspector: React.FC<DynamicPresetInspectorProps> = ({
           <div className="text-[10px] text-emerald-400 font-medium">{saveStatus}</div>
         ) : null}
       </div>
+
+      {/* Manual Target Keyframes (for Animated Callout presets — explicit manual keyframing) */}
+      {(() => {
+        const effId =
+          presetDef.isUserPreset && presetDef.sourcePresetId
+            ? presetDef.sourcePresetId
+            : presetDef.id;
+        const targetMap = CALLOUT_TARGET_KEY_MAP[effId];
+        if (!targetMap) return null;
+
+        const keyframes = parseTargetKeyframes(mergedParams.targetKeyframes);
+        const localFrame = Math.max(0, Math.min(durationFrames, currentFrame - clip.startFrame));
+        const currentX = Math.round(parseNumber(mergedParams[targetMap.xKey], 50) * 2) / 2;
+        const currentY = Math.round(parseNumber(mergedParams[targetMap.yKey], 50) * 2) / 2;
+
+        const handleAddKeyframe = () => {
+          const filtered = keyframes.filter((kf) => kf.frame !== localFrame);
+          const next: TargetKeyframe[] = [...filtered, {frame: localFrame, x: currentX, y: currentY}].sort(
+            (a, b) => a.frame - b.frame,
+          );
+          updatePresetClipParam(clip.id, 'targetKeyframes', next);
+        };
+
+        const handleRemoveKeyframe = (frame: number) => {
+          const next = keyframes.filter((kf) => kf.frame !== frame);
+          updatePresetClipParam(clip.id, 'targetKeyframes', next);
+        };
+
+        return (
+          <div
+            data-testid="manual-target-keyframes"
+            className="rounded-[var(--studio-radius-sm)] border border-[var(--studio-border-default)] bg-[var(--studio-bg-panel)] p-2.5 flex flex-col gap-2"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[10px] font-semibold text-[var(--studio-text-primary)]">
+                  Manual Target Keyframes
+                </div>
+                <div className="text-[9px] text-[var(--studio-text-muted)]">
+                  {targetMap.label} · frame {localFrame}f ({currentX}%, {currentY}%)
+                </div>
+              </div>
+              <Button
+                variant="default"
+                size="sm"
+                className="!h-6 !px-2 !text-[10px] shrink-0"
+                disabled={trackLocked}
+                onClick={handleAddKeyframe}
+                data-testid="add-target-keyframe-btn"
+              >
+                + Key
+              </Button>
+            </div>
+            {keyframes.length > 0 ? (
+              <div className="flex flex-col gap-1 max-h-28 overflow-y-auto">
+                {keyframes.map((kf) => (
+                  <div
+                    key={kf.frame}
+                    className="flex items-center justify-between gap-2 px-2 py-1 rounded-[var(--studio-radius-sm)] bg-[var(--studio-bg-elevated)] text-[10px]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setCurrentFrame(clip.startFrame + kf.frame, 'user')}
+                      className="font-mono text-[var(--studio-accent)] hover:underline"
+                      title="Jump playhead to keyframe"
+                    >
+                      {kf.frame}f
+                    </button>
+                    <span className="font-mono text-[var(--studio-text-secondary)]">
+                      {kf.x}%, {kf.y}%
+                    </span>
+                    <button
+                      type="button"
+                      disabled={trackLocked}
+                      onClick={() => handleRemoveKeyframe(kf.frame)}
+                      className="text-[var(--studio-text-muted)] hover:text-red-400"
+                      title="Remove keyframe"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-[9px] text-[var(--studio-text-muted)]">
+                Optional manual interpolation. Move target handle or sliders and click + Key.
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Collapsible Schema-Driven Sections */}
       <div className="flex flex-col gap-1.5">

@@ -1,4 +1,6 @@
 import {describe, expect, it} from 'vitest';
+import {CALLOUT_TARGET_KEY_MAP} from '../../src/presets/calloutDefinitions';
+import {evaluateTargetPosition} from '../../src/presets/calloutRenderer';
 import {
   applyPresetEasing,
   cubicBezier,
@@ -388,4 +390,97 @@ describe('Before & After Preset Suite (6 Presets)', () => {
     }
   });
 });
+
+describe('Animated Callout Preset Suite (8 Presets)', () => {
+  const EXPECTED_CALLOUTS: Array<{id: string; durationFrames: number; name: string}> = [
+    {id: 'callout-connected-line', durationFrames: 120, name: 'Connected Line Callout'},
+    {id: 'callout-hand-drawn-arrow', durationFrames: 75, name: 'Hand-Drawn Arrow'},
+    {id: 'callout-pulse-marker', durationFrames: 120, name: 'Pulse Marker'},
+    {id: 'callout-magnifying-lens', durationFrames: 120, name: 'Magnifying Lens'},
+    {id: 'callout-spotlight-highlight', durationFrames: 120, name: 'Spotlight Highlight'},
+    {id: 'callout-numbered-marker', durationFrames: 90, name: 'Numbered Feature Marker'},
+    {id: 'callout-floating-tooltip', durationFrames: 120, name: 'Floating Tooltip'},
+    {id: 'callout-focus-brackets', durationFrames: 90, name: 'Focus Brackets'},
+  ];
+
+  it('registers all eight Animated Callout presets with exact default durations and overlay mode', () => {
+    const callouts = getBuiltInPresets().filter((p) => p.category === 'Animated Callouts');
+    expect(callouts).toHaveLength(8);
+
+    for (const expected of EXPECTED_CALLOUTS) {
+      const found = callouts.find((p) => p.id === expected.id);
+      expect(found, `missing callout ${expected.id}`).toBeDefined();
+      expect(found?.name).toBe(expected.name);
+      expect(found?.defaultDurationInFrames).toBe(expected.durationFrames);
+      expect(found?.compatibility.kind).toBe('overlay');
+      expect(CALLOUT_TARGET_KEY_MAP[expected.id]).toBeDefined();
+    }
+  });
+
+  it('interpolates manual target keyframes deterministically across frames', () => {
+    const params = {
+      targetKeyframes: [
+        {frame: 0, x: 20, y: 30},
+        {frame: 60, x: 80, y: 70},
+      ],
+    };
+
+    expect(evaluateTargetPosition(params, 0, 50, 50)).toEqual({x: 20, y: 30});
+    expect(evaluateTargetPosition(params, 30, 50, 50)).toEqual({x: 50, y: 50});
+    expect(evaluateTargetPosition(params, 60, 50, 50)).toEqual({x: 80, y: 70});
+    expect(evaluateTargetPosition(params, 90, 50, 50)).toEqual({x: 80, y: 70});
+    expect(evaluateTargetPosition({}, 15, 42, 61)).toEqual({x: 42, y: 61});
+  });
+
+  it('serializes and restores callout params including manual target keyframes', () => {
+    const tracks = createDefaultTracks();
+    const motionTrack = tracks.find((t) => t.type === 'motion')!;
+    const preset = getPresetById('callout-magnifying-lens')!;
+
+    motionTrack.clips.push({
+      id: 'callout-lens-roundtrip',
+      trackId: motionTrack.id,
+      kind: 'motion',
+      motionId: preset.id,
+      presetId: preset.id,
+      presetSchemaVersion: preset.schemaVersion,
+      presetParams: {
+        targetX: 40,
+        targetY: 60,
+        lensX: 70,
+        lensY: 32,
+        magnification: 2.8,
+        lensShape: 'roundedRect',
+        targetKeyframes: [
+          {frame: 0, x: 35, y: 55},
+          {frame: 60, x: 52, y: 48},
+        ],
+      },
+      isTransition: false,
+      startFrame: 0,
+      endFrame: 120,
+      props: {},
+    });
+
+    const serialized = serializeProjectFile({
+      projectId: 'callout-roundtrip',
+      settings: DEFAULT_PROJECT_SETTINGS,
+      assets: [],
+      tracks,
+      motions: [],
+    });
+
+    const parsed = parseProjectFile(serialized);
+    expect(parsed.ok).toBe(true);
+    const clip = parsed.data!.tracks.find((t) => t.type === 'motion')!.clips[0];
+    expect(clip.kind).toBe('motion');
+    if (clip.kind !== 'motion') return;
+
+    expect(clip.presetParams?.magnification).toBe(2.8);
+    expect(clip.presetParams?.lensShape).toBe('roundedRect');
+    expect(Array.isArray(clip.presetParams?.targetKeyframes)).toBe(true);
+    expect((clip.presetParams?.targetKeyframes as Array<{frame: number}>).length).toBe(2);
+  });
+});
+
 
