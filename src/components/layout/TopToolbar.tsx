@@ -5,9 +5,11 @@ import {
   IconFilePlus,
   IconFilm,
   IconFolderOpen,
+  IconMoon,
   IconPanelLeft,
   IconPanelRight,
   IconSave,
+  IconSun,
   IconX,
   TimecodeDisplay,
 } from '../ui';
@@ -29,6 +31,8 @@ export interface TopToolbarProps {
   onSaveAsProject?: () => void;
   onDuplicateProject?: () => void;
   onCloseProject?: () => void;
+  theme?: 'light' | 'dark';
+  onToggleTheme?: () => void;
   onRenderVideo?: () => void;
 }
 
@@ -49,6 +53,8 @@ export function TopToolbar({
   onSaveAsProject,
   onDuplicateProject,
   onCloseProject,
+  theme = 'light',
+  onToggleTheme,
   onRenderVideo,
 }: TopToolbarProps) {
   return (
@@ -153,6 +159,20 @@ export function TopToolbar({
         </div>
 
         <TimecodeDisplay frames={currentFrame} fps={fps} label="TC" />
+
+        {onToggleTheme ? (
+          <Button
+            variant="default"
+            size="sm"
+            leadingIcon={theme === 'dark' ? <IconSun size={13} /> : <IconMoon size={13} />}
+            onClick={onToggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-pressed={theme === 'dark'}
+            title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          >
+            {theme === 'dark' ? 'Light' : 'Dark'}
+          </Button>
+        ) : null}
 
         <Button
           variant="primary"

@@ -402,3 +402,19 @@ export function IconShuffle(props: IconProps) {
   );
 }
 
+export function IconSun(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <circle cx="8" cy="8" r="2.75" />
+      <path d="M8 2V3.25M8 12.75V14M2 8H3.25M12.75 8H14M3.76 3.76L4.64 4.64M11.36 11.36L12.24 12.24M12.24 3.76L11.36 4.64M4.64 11.36L3.76 12.24" />
+    </SvgBase>
+  );
+}
+
+export function IconMoon(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M12.75 9.95A5.25 5.25 0 1 1 6.05 3.25A4.1 4.1 0 0 0 12.75 9.95Z" />
+    </SvgBase>
+  );
+}

@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "projectId": "default-project",
-  "createdAt": "2026-12-19T10:36:44.356Z",
-  "updatedAt": "2026-12-19T11:48:00.000Z",
+  "createdAt": "2026-12-21T12:11:12.963Z",
+  "updatedAt": "2026-12-21T12:13:53.469Z",
   "settings": {
-    "name": "default-project",
-    "width": 1920,
-    "height": 1080,
+    "name": "Untitled Project",
+    "width": 3840,
+    "height": 2160,
     "fps": 30,
     "durationInFrames": 900,
     "durationSeconds": 30,
@@ -89,7 +89,7 @@
   ],
   "motionsUsed": [],
   "timelineState": {
-    "currentFrame": 0,
+    "currentFrame": 111,
     "zoomPercent": 100,
     "snapToFrames": true,
     "smartMotionEnabled": true,

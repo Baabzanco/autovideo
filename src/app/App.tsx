@@ -23,6 +23,18 @@ import {RenderModal} from '../features/render/RenderModal';
 import {useProjectStore} from '../store/projectStore';
 
 const DESKTOP_MEDIA_QUERY = '(min-width: 1024px)';
+const THEME_STORAGE_KEY = 'autovideo.studio.theme.v1';
+
+type StudioTheme = 'light' | 'dark';
+
+function readInitialTheme(): StudioTheme {
+  if (typeof window === 'undefined') return 'light';
+  try {
+    return window.localStorage.getItem(THEME_STORAGE_KEY) === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
 
 function useIsDesktop(): boolean {
   const [isDesktop, setIsDesktop] = useState<boolean>(() => {
@@ -92,6 +104,20 @@ export function App() {
   const [mobileDrawer, setMobileDrawer] = useState<'left' | 'inspector' | null>(null);
   const [projectModal, setProjectModal] = useState<ProjectModalMode>(null);
   const [renderModalOpen, setRenderModalOpen] = useState(false);
+  const [theme, setTheme] = useState<StudioTheme>(readInitialTheme);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Ignore storage write errors (e.g., private mode quota)
+    }
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  };
 
   const toggleMobileDrawer = (target: 'left' | 'inspector') => {
     setMobileDrawer((prev) => (prev === target ? null : target));
@@ -124,6 +150,8 @@ export function App() {
         onSaveAsProject={() => setProjectModal('save-as')}
         onDuplicateProject={() => setProjectModal('duplicate')}
         onCloseProject={handleCloseProjectRequest}
+        theme={theme}
+        onToggleTheme={toggleTheme}
         onRenderVideo={() => setRenderModalOpen(true)}
       />
 
@@ -132,9 +160,13 @@ export function App() {
           role={projectFeedback.kind === 'error' ? 'alert' : 'status'}
           className={`px-3 py-1.5 border-b text-xs flex items-center justify-between gap-3 ${
             projectFeedback.kind === 'error'
-              ? 'bg-red-950/50 border-red-500/40 text-red-200'
+              ? theme === 'dark'
+                ? 'bg-red-950/50 border-red-500/40 text-red-200'
+                : 'bg-red-100 border-red-300 text-red-900'
               : projectFeedback.kind === 'warning'
-                ? 'bg-amber-950/40 border-amber-500/40 text-amber-200'
+                ? theme === 'dark'
+                  ? 'bg-amber-950/40 border-amber-500/40 text-amber-200'
+                  : 'bg-amber-100 border-amber-300 text-amber-900'
                 : 'bg-[var(--studio-bg-elevated)] border-[var(--studio-border-subtle)] text-[var(--studio-text-secondary)]'
           }`}
         >

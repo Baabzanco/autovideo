@@ -1332,7 +1332,7 @@ var IMAGE_MOTION_TYPES = [
   "custom"
 ];
 var IMAGE_FIT_MODES = ["cover", "contain", "stretch", "custom"];
-var MOTION_EASINGS = ["linear", "easeInOut"];
+var MOTION_EASINGS = ["linear"];
 function createDefaultTracks() {
   return [
     {
@@ -1396,10 +1396,7 @@ function createDefaultTracks() {
 var CURRENT_PROJECT_SCHEMA_VERSION = 1;
 var imageMotionParamsSchema = z4.object({
   intensity: z4.number().finite().optional(),
-  easing: z4.preprocess(
-    (val) => val === "easeIn" || val === "easeOut" ? "easeInOut" : val,
-    z4.enum(MOTION_EASINGS).optional()
-  ),
+  easing: z4.preprocess(() => "linear", z4.enum(MOTION_EASINGS).optional()),
   startScale: z4.number().finite().optional(),
   endScale: z4.number().finite().optional(),
   startX: z4.number().finite().optional(),

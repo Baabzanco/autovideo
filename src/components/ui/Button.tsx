@@ -23,7 +23,7 @@ export function Button({
 
   const variantClass =
     variant === 'primary'
-      ? 'bg-[var(--studio-accent)] text-white hover:enabled:bg-[var(--studio-accent-hover)] border border-transparent'
+      ? 'bg-[var(--studio-accent)] text-[var(--studio-accent-fg)] hover:enabled:bg-[var(--studio-accent-hover)] border border-transparent'
       : variant === 'ghost'
         ? 'bg-transparent text-[var(--studio-text-secondary)] hover:enabled:bg-[var(--studio-bg-control)] hover:enabled:text-[var(--studio-text-primary)] border border-transparent'
         : 'bg-[var(--studio-bg-control)] text-[var(--studio-text-primary)] border border-[var(--studio-border-default)] hover:enabled:bg-[var(--studio-bg-control-hover)] hover:enabled:border-[var(--studio-border-strong)]';
