@@ -2,6 +2,14 @@ import {describe, expect, it} from 'vitest';
 import {CALLOUT_TARGET_KEY_MAP} from '../../src/presets/calloutDefinitions';
 import {evaluateTargetPosition} from '../../src/presets/calloutRenderer';
 import {
+  buildHighlightSegments,
+  detectTextDirection,
+  evaluateTypewriterProgress,
+  parseHighlightPhrases,
+  segmentGraphemes,
+  splitGraphemesPreservingShaping,
+} from '../../src/presets/quoteTextUtils';
+import {
   applyPresetEasing,
   cubicBezier,
   evaluateStandardPresetAnimation,
@@ -482,5 +490,143 @@ describe('Animated Callout Preset Suite (8 Presets)', () => {
     expect((clip.presetParams?.targetKeyframes as Array<{frame: number}>).length).toBe(2);
   });
 });
+
+describe('Quote Animation Preset Suite (6 Presets)', () => {
+  const EXPECTED_QUOTES: Array<{id: string; durationFrames: number; name: string}> = [
+    {id: 'quote-editorial-card', durationFrames: 180, name: 'Editorial Quote'},
+    {id: 'quote-typewriter', durationFrames: 180, name: 'Typewriter Quote'},
+    {id: 'quote-highlight', durationFrames: 150, name: 'Highlight Quote'},
+    {id: 'quote-floating-card', durationFrames: 180, name: 'Floating Quote Card'},
+    {id: 'quote-cinematic', durationFrames: 210, name: 'Cinematic Quote'},
+    {id: 'quote-pull-accent', durationFrames: 150, name: 'Animated Pull Quote'},
+  ];
+
+  it('registers all six Quote Animation presets with exact durations and separate typography controls', () => {
+    const quotes = getBuiltInPresets().filter((p) => p.category === 'Quote Animation');
+    expect(quotes).toHaveLength(6);
+
+    for (const expected of EXPECTED_QUOTES) {
+      const found = quotes.find((p) => p.id === expected.id);
+      expect(found, `missing quote preset ${expected.id}`).toBeDefined();
+      expect(found?.name).toBe(expected.name);
+      expect(found?.defaultDurationInFrames).toBe(expected.durationFrames);
+
+      const keys = new Set(found!.parameterSchema.map((f) => f.key));
+      for (const req of [
+        'quoteText',
+        'author',
+        'authorRole',
+        'textDirection',
+        'autoFontSize',
+        'fontFamily',
+        'fontSize',
+        'authorFontFamily',
+        'authorFontSize',
+        'authorColor',
+        'sourceFontFamily',
+        'sourceFontSize',
+        'sourceColor',
+      ]) {
+        expect(keys.has(req), `${expected.id} missing ${req}`).toBe(true);
+      }
+    }
+  });
+
+  it('handles grapheme segmentation, emoji safety, and Persian/Arabic RTL detection', () => {
+    const emojiText = 'Hi 👋🏽 café 👨‍👩‍👧‍👦';
+    const clusters = segmentGraphemes(emojiText);
+    expect(clusters).toContain('👋🏽');
+    expect(clusters).toContain('👨‍👩‍👧‍👦');
+    expect(clusters).toContain('é');
+
+    expect(detectTextDirection('سادگی یعنی حذف موارد بدیهی', 'auto')).toBe('rtl');
+    expect(detectTextDirection('Hello world', 'auto')).toBe('ltr');
+    expect(detectTextDirection('Hello world', 'rtl')).toBe('rtl');
+    expect(detectTextDirection('سلام دنیا', 'ltr')).toBe('ltr');
+
+    // Dual-joining Persian letter 'س' followed by 'ل' gets ZWJ at mid-word cut
+    const fa = segmentGraphemes('سلام');
+    const split = splitGraphemesPreservingShaping(fa, 1);
+    expect(split.visible).toBe('س\u200D');
+    expect(split.hidden).toBe('\u200Dلام');
+  });
+
+  it('matches highlight phrases accurately in Latin and Persian/Unicode text', () => {
+    const phrases = parseHighlightPhrases('complex ideas, ایده‌های پیچیده');
+    const latinSegs = buildHighlightSegments('Turn Complex Ideas into art.', phrases);
+    expect(latinSegs.some((s) => s.highlightIndex === 0 && s.text.toLowerCase() === 'complex ideas')).toBe(true);
+
+    const faSegs = buildHighlightSegments('داستان‌گویی ایده‌های پیچیده را ساده می‌کند.', phrases);
+    expect(faSegs.some((s) => s.highlightIndex === 1 && s.text === 'ایده‌های پیچیده')).toBe(true);
+  });
+
+  it('evaluates typewriter progression deterministically with punctuation pauses', () => {
+    const graphemes = segmentGraphemes('Hi. Bye');
+    const noPause = evaluateTypewriterProgress({
+      graphemes,
+      currentSec: 0.4,
+      typingSpeed: 10,
+      delaySec: 0,
+      punctuationPauses: false,
+      pauseDurationSec: 0.3,
+    });
+    const withPause = evaluateTypewriterProgress({
+      graphemes,
+      currentSec: 0.4,
+      typingSpeed: 10,
+      delaySec: 0,
+      punctuationPauses: true,
+      pauseDurationSec: 0.3,
+    });
+    expect(withPause.totalTypingSec).toBeGreaterThan(noPause.totalTypingSec);
+    expect(withPause.visibleCount).toBeLessThanOrEqual(noPause.visibleCount);
+  });
+
+  it('serializes and restores Persian multiline quotes and highlight settings', () => {
+    const tracks = createDefaultTracks();
+    const motionTrack = tracks.find((t) => t.type === 'motion')!;
+    const preset = getPresetById('quote-highlight')!;
+
+    motionTrack.clips.push({
+      id: 'quote-fa-roundtrip',
+      trackId: motionTrack.id,
+      kind: 'motion',
+      motionId: preset.id,
+      presetId: preset.id,
+      presetSchemaVersion: preset.schemaVersion,
+      presetParams: {
+        quoteText: 'سادگی یعنی حذف موارد بدیهی\nو افزودن معنادارها.',
+        author: 'جان مائدا',
+        authorRole: 'قوانین سادگی',
+        textDirection: 'rtl',
+        highlightPhrases: 'حذف موارد بدیهی, معنادارها',
+        highlightStyle: 'marker',
+      },
+      isTransition: false,
+      startFrame: 0,
+      endFrame: 150,
+      props: {},
+    });
+
+    const serialized = serializeProjectFile({
+      projectId: 'quote-roundtrip',
+      settings: DEFAULT_PROJECT_SETTINGS,
+      assets: [],
+      tracks,
+      motions: [],
+    });
+
+    const parsed = parseProjectFile(serialized);
+    expect(parsed.ok).toBe(true);
+    const clip = parsed.data!.tracks.find((t) => t.type === 'motion')!.clips[0];
+    expect(clip.kind).toBe('motion');
+    if (clip.kind !== 'motion') return;
+
+    expect(clip.presetParams?.textDirection).toBe('rtl');
+    expect(clip.presetParams?.quoteText).toBe('سادگی یعنی حذف موارد بدیهی\nو افزودن معنادارها.');
+    expect(clip.presetParams?.highlightPhrases).toBe('حذف موارد بدیهی, معنادارها');
+  });
+});
+
 
 

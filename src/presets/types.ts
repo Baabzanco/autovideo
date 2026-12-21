@@ -191,9 +191,12 @@ export interface TransitionClipMetadata {
 
 export const DEFAULT_FONT_FAMILY_OPTIONS: PresetSelectOption[] = [
   {label: 'Inter / System Sans', value: 'Inter, system-ui, -apple-system, sans-serif'},
+  {label: 'Plus Jakarta Sans', value: '"Plus Jakarta Sans", Inter, system-ui, sans-serif'},
   {label: 'Space Grotesk', value: '"Space Grotesk", Inter, system-ui, sans-serif'},
   {label: 'Georgia Serif', value: 'Georgia, "Times New Roman", serif'},
   {label: 'Playfair Editorial', value: '"Playfair Display", Georgia, serif'},
+  {label: 'Vazirmatn (Persian / Arabic)', value: '"Vazirmatn", "Noto Naskh Arabic", Tahoma, sans-serif'},
+  {label: 'Noto Naskh Arabic', value: '"Noto Naskh Arabic", "Vazirmatn", serif'},
   {label: 'JetBrains Mono', value: '"JetBrains Mono", ui-monospace, monospace'},
   {label: 'Impact Display', value: 'Impact, "Arial Black", sans-serif'},
 ];

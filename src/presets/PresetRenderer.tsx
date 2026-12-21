@@ -8,6 +8,8 @@ import {
 } from './BeforeAfterRenderer';
 import {CALLOUT_PRESET_IDS} from './calloutDefinitions';
 import {CalloutRenderer} from './calloutRenderer';
+import {QUOTE_PRESET_IDS} from './quoteDefinitions';
+import {QuoteRenderer} from './quoteRenderer';
 import {clamp, clamp01, parseBoolean, parseNumber, parseString} from './easing';
 import {mergePresetDefaults} from './registry';
 import type {MotionPresetDefinition, PresetParams} from './types';
@@ -440,145 +442,37 @@ export const PresetRenderer: React.FC<PresetRendererProps> = ({
     );
   }
 
-  // ── QUOTE ANIMATION ───────────────────────────────────────────────────────
-  if (effectiveId === 'quote-editorial-card') {
-    const quoteText = parseString(params.quoteText, '');
-    const author = parseString(params.author, '');
-    const authorRole = parseString(params.authorRole, '');
-    const avatarUrl = resolveMediaUrl(params.avatarMedia);
-    const showQuoteMark = parseBoolean(params.showQuoteMark, true);
-
+  // ── QUOTE ANIMATION (6 Modular Presets) ───────────────────────────────────
+  if (QUOTE_PRESET_IDS.has(effectiveId)) {
     return (
-      <div style={outerStyle}>
-        <div
-          style={{
-            ...cardSurfaceStyle,
-            ...transformStyle,
-            width: `${widthPct}%`,
-            padding: `${32 * unitScale}px ${38 * unitScale}px`,
-            position: 'relative',
-          }}
-        >
-          {showQuoteMark && (
-            <div
-              style={{
-                fontFamily: 'Georgia, serif',
-                fontSize: `${84 * unitScale}px`,
-                lineHeight: 0.7,
-                color: accentColor,
-                opacity: 0.72,
-                marginBottom: `${12 * unitScale}px`,
-              }}
-            >
-              “
-            </div>
-          )}
-          <div style={{...textStyle}}>{quoteText}</div>
-          {(author || authorRole) && (
-            <div
-              style={{
-                marginTop: `${22 * unitScale}px`,
-                display: 'flex',
-                alignItems: 'center',
-                gap: `${12 * unitScale}px`,
-                justifyContent:
-                  textAlign === 'center' ? 'center' : textAlign === 'right' ? 'flex-end' : 'flex-start',
-              }}
-            >
-              {avatarUrl ? (
-                <img
-                  src={avatarUrl}
-                  alt={author}
-                  style={{
-                    width: `${38 * unitScale}px`,
-                    height: `${38 * unitScale}px`,
-                    borderRadius: '999px',
-                    objectFit: 'cover',
-                    border: `2px solid ${accentColor}`,
-                  }}
-                />
-              ) : (
-                <div
-                  style={{
-                    width: `${28 * unitScale}px`,
-                    height: `${3 * unitScale}px`,
-                    background: accentColor,
-                    borderRadius: '99px',
-                  }}
-                />
-              )}
-              <div>
-                {author && (
-                  <div style={{...textStyle, fontSize: `${Math.max(10, fontSize * 0.56)}px`, fontWeight: '700'}}>
-                    {author}
-                  </div>
-                )}
-                {authorRole && (
-                  <div
-                    style={{
-                      ...textStyle,
-                      fontSize: `${Math.max(8, fontSize * 0.42)}px`,
-                      fontWeight: '400',
-                      opacity: 0.7,
-                    }}
-                  >
-                    {authorRole}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  if (effectiveId === 'quote-minimal-accent') {
-    const quoteText = parseString(params.quoteText, '');
-    const author = parseString(params.author, '');
-    const barWidth = parseNumber(params.barWidth, 6) * unitScale;
-
-    return (
-      <div style={outerStyle}>
-        <div
-          style={{
-            ...cardSurfaceStyle,
-            ...transformStyle,
-            width: `${widthPct}%`,
-            display: 'flex',
-            gap: `${22 * unitScale}px`,
-            padding: `${20 * unitScale}px ${26 * unitScale}px`,
-            alignItems: 'stretch',
-          }}
-        >
-          <div
-            style={{
-              width: barWidth,
-              borderRadius: '99px',
-              background: accentColor,
-              transform: `scaleY(${evalState.clampedPresence})`,
-              transformOrigin: 'top center',
-              flexShrink: 0,
-            }}
-          />
-          <div style={{flex: 1}}>
-            <div style={{...textStyle}}>{quoteText}</div>
-            {author && (
-              <div
-                style={{
-                  ...textStyle,
-                  fontSize: `${Math.max(10, fontSize * 0.52)}px`,
-                  fontWeight: '500',
-                  color: accentColor,
-                  marginTop: `${14 * unitScale}px`,
-                }}
-              >
-                — {author}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+      <QuoteRenderer
+        presetId={effectiveId}
+        params={params}
+        evalState={evalState}
+        localFrame={localFrame}
+        totalFrames={totalFrames}
+        fps={fps}
+        width={width}
+        height={height}
+        unitScale={unitScale}
+        mode={mode}
+        assets={assets}
+        resolveAssetUrl={resolveAssetUrl}
+        renderVideo={renderVideo}
+        outerStyle={outerStyle}
+        widthPct={widthPct}
+        heightPct={heightPct}
+        accentColor={accentColor}
+        gradient={gradient}
+        bgColor={bgColor}
+        bgOpacity={bgOpacity}
+        borderColor={borderColor}
+        borderWidth={borderWidth}
+        cornerRadius={cornerRadius}
+        shadowStrength={shadowStrength}
+        backdropBlur={backdropBlur}
+        opacity={opacity}
+      />
     );
   }
 
