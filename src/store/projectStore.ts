@@ -54,7 +54,24 @@ import {
   type ProjectSettings,
 } from '../types/project';
 import {
+  createUserPresetFromInstance,
+  getPresetById,
+  loadPresetPrefsFromStorage,
+  loadUserPresetsFromStorage,
+  mergePresetDefaults,
+  resetAllPresetParams,
+  resetPresetSectionParams,
+  savePresetPrefsToStorage,
+  saveUserPresetsToStorage,
+} from '../presets/registry';
+import type {
+  PresetSection,
+  SerializedUserPreset,
+  TransitionAlignment,
+} from '../presets/types';
+import {
   createDefaultTracks,
+  createTrackByType,
   isLibraryPayloadCompatibleWithTrack,
   type AudioClip,
   type ImageClip,
@@ -151,6 +168,15 @@ export interface ProjectStoreState {
   motionEditorOpen: boolean;
   editorMotionId: string | null;
 
+  // Motion Preset System state
+  userPresets: SerializedUserPreset[];
+  favoritePresetIds: string[];
+  recentPresetIds: string[];
+
+  // Timeline Undo / Redo history
+  historyPast: Array<{tracks: TimelineTrack[]; selectedClipIds: string[]}>;
+  historyFuture: Array<{tracks: TimelineTrack[]; selectedClipIds: string[]}>;
+
   projectCreatedAt: string;
   projectUpdatedAt: string;
   isDirty: boolean;
@@ -198,6 +224,8 @@ export interface ProjectStoreState {
   clearMediaError: () => void;
 
   // Track & Selection actions
+  addTrack: (type: TrackType, name?: string) => TimelineTrack;
+  removeTrack: (trackId: string) => boolean;
   toggleTrackLocked: (trackId: string) => void;
   toggleTrackMuted: (trackId: string) => void;
   toggleTrackVisible: (trackId: string) => void;
@@ -206,6 +234,8 @@ export interface ProjectStoreState {
   selectClip: (clipId: string | null, mode?: 'replace' | 'toggle' | 'add') => void;
   selectClips: (clipIds: string[]) => void;
   clearClipSelection: () => void;
+  undo: () => boolean;
+  redo: () => boolean;
 
   // Generic & Typed Clip CRUD actions
   addImageClip: (
@@ -269,6 +299,29 @@ export interface ProjectStoreState {
     patch: Partial<Omit<MotionClip, 'props'>> & {props?: Record<string, MotionConfigValue>},
   ) => UpdateSettingsResult;
   removeMotionClip: (clipId: string) => void;
+
+  // Motion Preset System actions
+  toggleFavoritePreset: (presetId: string) => void;
+  markPresetUsed: (presetId: string) => void;
+  addPresetClip: (
+    presetId: string,
+    startFrame?: number,
+    trackId?: string,
+    options?: {alignment?: TransitionAlignment; durationInFrames?: number; boundaryFrame?: number},
+  ) => MotionClip | null;
+  updatePresetClipParam: (clipId: string, key: string, value: unknown) => UpdateSettingsResult;
+  updatePresetTransition: (
+    clipId: string,
+    patch: {durationInFrames?: number; alignment?: TransitionAlignment},
+  ) => UpdateSettingsResult;
+  resetPresetClipSection: (clipId: string, section: PresetSection) => void;
+  resetPresetClipAll: (clipId: string) => void;
+  savePresetFromClip: (
+    clipId: string,
+    name: string,
+    description?: string,
+  ) => SerializedUserPreset | null;
+  deleteUserPreset: (presetId: string) => void;
 }
 
 const LOCAL_SESSION_STORAGE_KEY = 'autovideo.studio.activeSession.v1';
@@ -307,6 +360,7 @@ function buildSnapshotFromState(state: ProjectStoreState): LocalSessionSnapshot 
     assets: state.assets,
     tracks: state.tracks,
     motions: state.motions,
+    userPresets: state.userPresets,
     timelineState: {
       currentFrame: state.currentFrame,
       zoomPercent: state.timelineZoomPercent,
@@ -405,6 +459,7 @@ export const useProjectStore = create<ProjectStoreState>((rawSet, get) => {
             assets: latest.assets,
             tracks: latest.tracks,
             motions: latest.motions,
+            userPresets: latest.userPresets,
             timelineState: {
               currentFrame: latest.currentFrame,
               zoomPercent: latest.timelineZoomPercent,
@@ -539,6 +594,13 @@ export const useProjectStore = create<ProjectStoreState>((rawSet, get) => {
   motionError: null,
   motionEditorOpen: false,
   editorMotionId: null,
+
+  userPresets: loadUserPresetsFromStorage(),
+  favoritePresetIds: loadPresetPrefsFromStorage().favoriteIds,
+  recentPresetIds: loadPresetPrefsFromStorage().recentIds,
+
+  historyPast: [],
+  historyFuture: [],
 
   updateSettings: (patch) => {
     const prev = get().settings;
@@ -675,7 +737,7 @@ export const useProjectStore = create<ProjectStoreState>((rawSet, get) => {
         const missingMotions: string[] = [];
         for (const track of proj.tracks) {
           for (const clip of track.clips) {
-            if (clip.kind === 'motion' && !registeredMotionIds.has(clip.motionId)) {
+            if (clip.kind === 'motion' && !clip.presetId && !registeredMotionIds.has(clip.motionId)) {
               if (!missingMotions.includes(clip.motionId)) {
                 missingMotions.push(clip.motionId);
               }
@@ -712,11 +774,21 @@ export const useProjectStore = create<ProjectStoreState>((rawSet, get) => {
           autoMotion.tracks,
         );
 
+        const existingUserPresets = get().userPresets;
+        const incomingUserPresets = (proj.userPresets ?? []) as SerializedUserPreset[];
+        const mergedUserPresets = [
+          ...incomingUserPresets,
+          ...existingUserPresets.filter(
+            (existing) => !incomingUserPresets.some((inc) => inc.id === existing.id),
+          ),
+        ];
+
         rawSet({
           projectId: proj.projectId,
           settings: proj.settings,
           tracks: autoMotion.tracks,
           assets: mergedAssets,
+          userPresets: mergedUserPresets,
           currentFrame: clampFrame(proj.timelineState.currentFrame, effectiveDuration),
           seekRequestVersion: get().seekRequestVersion + 1,
           timelineZoomPercent: proj.timelineState.zoomPercent,
@@ -757,11 +829,20 @@ export const useProjectStore = create<ProjectStoreState>((rawSet, get) => {
           project.settings,
           autoMotion.tracks,
         );
+        const existingUserPresets = get().userPresets;
+        const incomingUserPresets = (project.userPresets ?? []) as SerializedUserPreset[];
+        const mergedUserPresets = [
+          ...incomingUserPresets,
+          ...existingUserPresets.filter(
+            (existing) => !incomingUserPresets.some((inc) => inc.id === existing.id),
+          ),
+        ];
         rawSet({
           projectId: project.projectId,
           settings: project.settings,
           tracks: autoMotion.tracks,
           assets: project.assets,
+          userPresets: mergedUserPresets,
           currentFrame: clampFrame(project.timelineState.currentFrame, effectiveDuration),
           seekRequestVersion: get().seekRequestVersion + 1,
           timelineZoomPercent: project.timelineState.zoomPercent,
@@ -855,7 +936,7 @@ export const useProjectStore = create<ProjectStoreState>((rawSet, get) => {
 
       for (const track of project.tracks) {
         for (const clip of track.clips) {
-          if (clip.kind === 'motion' && !registeredMotionIds.has(clip.motionId)) {
+          if (clip.kind === 'motion' && !clip.presetId && !registeredMotionIds.has(clip.motionId)) {
             if (!missingMotions.includes(clip.motionId)) {
               missingMotions.push(clip.motionId);
             }
@@ -874,11 +955,21 @@ export const useProjectStore = create<ProjectStoreState>((rawSet, get) => {
         autoMotion.tracks,
       );
 
+      const existingUserPresets = get().userPresets;
+      const incomingUserPresets = (project.userPresets ?? []) as SerializedUserPreset[];
+      const mergedUserPresets = [...existingUserPresets];
+      for (const up of incomingUserPresets) {
+        if (!mergedUserPresets.some((p) => p.id === up.id)) {
+          mergedUserPresets.push(up);
+        }
+      }
+
       rawSet({
         projectId: project.projectId,
         settings: project.settings,
         tracks: autoMotion.tracks,
         assets: project.assets,
+        userPresets: mergedUserPresets,
         currentFrame: clampFrame(project.timelineState.currentFrame, effectiveDuration),
         seekRequestVersion: get().seekRequestVersion + 1,
         timelineZoomPercent: project.timelineState.zoomPercent,
@@ -937,6 +1028,7 @@ export const useProjectStore = create<ProjectStoreState>((rawSet, get) => {
         assets: state.assets,
         tracks: state.tracks,
         motions: state.motions,
+        userPresets: state.userPresets,
         timelineState: {
           currentFrame: state.currentFrame,
           zoomPercent: state.timelineZoomPercent,
@@ -990,6 +1082,7 @@ export const useProjectStore = create<ProjectStoreState>((rawSet, get) => {
         assets: state.assets,
         tracks: state.tracks,
         motions: state.motions,
+        userPresets: state.userPresets,
         timelineState: {
           currentFrame: state.currentFrame,
           zoomPercent: state.timelineZoomPercent,
@@ -1319,6 +1412,92 @@ export const useProjectStore = create<ProjectStoreState>((rawSet, get) => {
     set({mediaError: null});
   },
 
+  addTrack: (type, name) => {
+    const state = get();
+    const newTrack = createTrackByType(type, state.tracks, name);
+    const snapshot = {tracks: state.tracks, selectedClipIds: state.selectedClipIds};
+    // Insert tracks of the same type adjacent to existing ones for clean grouping
+    let insertIndex = state.tracks.length;
+    for (let i = state.tracks.length - 1; i >= 0; i -= 1) {
+      if (state.tracks[i].type === type) {
+        insertIndex = i + 1;
+        break;
+      }
+    }
+    const nextTracks = [
+      ...state.tracks.slice(0, insertIndex),
+      newTrack,
+      ...state.tracks.slice(insertIndex),
+    ];
+    set({
+      tracks: nextTracks,
+      historyPast: [...state.historyPast.slice(-49), snapshot],
+      historyFuture: [],
+      projectFeedback: {kind: 'info', message: `Added track "${newTrack.name}".`},
+    });
+    return newTrack;
+  },
+
+  removeTrack: (trackId) => {
+    const state = get();
+    if (state.tracks.length <= 1) {
+      set({
+        projectFeedback: {
+          kind: 'warning',
+          message: 'Timeline must keep at least one track.',
+        },
+      });
+      return false;
+    }
+    const target = state.tracks.find((t) => t.id === trackId);
+    if (!target) return false;
+    const snapshot = {tracks: state.tracks, selectedClipIds: state.selectedClipIds};
+    const nextTracks = state.tracks.filter((t) => t.id !== trackId);
+    const removedClipIds = new Set(target.clips.map((c) => c.id));
+    const effectiveDuration = computeCompositionDurationInFrames(state.settings, nextTracks);
+    set({
+      tracks: nextTracks,
+      selectedClipIds: state.selectedClipIds.filter((id) => !removedClipIds.has(id)),
+      currentFrame: clampFrame(state.currentFrame, effectiveDuration),
+      historyPast: [...state.historyPast.slice(-49), snapshot],
+      historyFuture: [],
+      projectFeedback: {kind: 'info', message: `Removed track "${target.name}".`},
+    });
+    return true;
+  },
+
+  undo: () => {
+    const state = get();
+    if (state.historyPast.length === 0) return false;
+    const previous = state.historyPast[state.historyPast.length - 1];
+    const currentSnapshot = {tracks: state.tracks, selectedClipIds: state.selectedClipIds};
+    const effectiveDuration = computeCompositionDurationInFrames(state.settings, previous.tracks);
+    set({
+      tracks: previous.tracks,
+      selectedClipIds: previous.selectedClipIds,
+      currentFrame: clampFrame(state.currentFrame, effectiveDuration),
+      historyPast: state.historyPast.slice(0, -1),
+      historyFuture: [currentSnapshot, ...state.historyFuture.slice(0, 49)],
+    });
+    return true;
+  },
+
+  redo: () => {
+    const state = get();
+    if (state.historyFuture.length === 0) return false;
+    const next = state.historyFuture[0];
+    const currentSnapshot = {tracks: state.tracks, selectedClipIds: state.selectedClipIds};
+    const effectiveDuration = computeCompositionDurationInFrames(state.settings, next.tracks);
+    set({
+      tracks: next.tracks,
+      selectedClipIds: next.selectedClipIds,
+      currentFrame: clampFrame(state.currentFrame, effectiveDuration),
+      historyPast: [...state.historyPast.slice(-49), currentSnapshot],
+      historyFuture: state.historyFuture.slice(1),
+    });
+    return true;
+  },
+
   toggleTrackLocked: (trackId) => {
     set((state) => ({
       tracks: state.tracks.map((track) =>
@@ -1575,6 +1754,30 @@ export const useProjectStore = create<ProjectStoreState>((rawSet, get) => {
     if (payload.kind === 'motion') {
       return get().addMotionClip(payload.motionId, safeStart, track.id);
     }
+    if (payload.kind === 'preset') {
+      if (payload.isTransition && (track.type === 'image' || track.type === 'video')) {
+        // Snap transition onto the nearest clip boundary on the target track
+        let nearestBoundary = safeStart;
+        let bestDist = Infinity;
+        for (const clip of track.clips) {
+          for (const edge of [clip.startFrame, clip.endFrame]) {
+            const dist = Math.abs(edge - safeStart);
+            if (dist < bestDist) {
+              bestDist = dist;
+              nearestBoundary = edge;
+            }
+          }
+        }
+        const half = Math.floor(Math.max(2, payload.defaultDurationInFrames) / 2);
+        const alignedStart = Math.max(0, nearestBoundary - half);
+        return get().addPresetClip(payload.presetId, alignedStart, track.id, {
+          alignment: 'center',
+          durationInFrames: payload.defaultDurationInFrames,
+          boundaryFrame: nearestBoundary,
+        });
+      }
+      return get().addPresetClip(payload.presetId, safeStart, track.id);
+    }
     if (payload.mediaType === 'image' && track.type === 'image') {
       return get().addImageClip({
         trackId: track.id,
@@ -1804,6 +2007,8 @@ export const useProjectStore = create<ProjectStoreState>((rawSet, get) => {
                 ? {
                     props: {...clip.props},
                     position: clip.position ? {...clip.position} : {x: 0, y: 0},
+                    ...(clip.presetParams ? {presetParams: {...clip.presetParams}} : {}),
+                    ...(clip.transition ? {transition: {...clip.transition}} : {}),
                   }
                 : {}),
         } as TimelineClip;
@@ -1814,9 +2019,15 @@ export const useProjectStore = create<ProjectStoreState>((rawSet, get) => {
     });
 
     if (created.length > 0) {
+      const current = get();
       set({
         tracks: nextTracks,
         selectedClipIds: created.map((c) => c.id),
+        historyPast: [
+          ...current.historyPast.slice(-49),
+          {tracks: current.tracks, selectedClipIds: current.selectedClipIds},
+        ],
+        historyFuture: [],
       });
     }
 
@@ -1844,6 +2055,11 @@ export const useProjectStore = create<ProjectStoreState>((rawSet, get) => {
         tracks: nextTracks,
         selectedClipIds: state.selectedClipIds.filter((id) => remainingIds.has(id)),
         currentFrame: clampFrame(state.currentFrame, effectiveDuration),
+        historyPast: [
+          ...state.historyPast.slice(-49),
+          {tracks: state.tracks, selectedClipIds: state.selectedClipIds},
+        ],
+        historyFuture: [],
       };
     });
   },
@@ -2176,5 +2392,304 @@ export const useProjectStore = create<ProjectStoreState>((rawSet, get) => {
   updateMotionClip: (clipId, patch) => get().updateClip(clipId, patch as Record<string, unknown>),
 
   removeMotionClip: (clipId) => get().removeClips([clipId]),
+
+  toggleFavoritePreset: (presetId) => {
+    const state = get();
+    const exists = state.favoritePresetIds.includes(presetId);
+    const nextFavorites = exists
+      ? state.favoritePresetIds.filter((id) => id !== presetId)
+      : [presetId, ...state.favoritePresetIds];
+    savePresetPrefsToStorage({
+      favoriteIds: nextFavorites,
+      recentIds: state.recentPresetIds,
+    });
+    suppressDirtyTracking = true;
+    rawSet({favoritePresetIds: nextFavorites});
+    suppressDirtyTracking = false;
+  },
+
+  markPresetUsed: (presetId) => {
+    const state = get();
+    const nextRecents = [
+      presetId,
+      ...state.recentPresetIds.filter((id) => id !== presetId),
+    ].slice(0, 12);
+    savePresetPrefsToStorage({
+      favoriteIds: state.favoritePresetIds,
+      recentIds: nextRecents,
+    });
+    suppressDirtyTracking = true;
+    rawSet({recentPresetIds: nextRecents});
+    suppressDirtyTracking = false;
+  },
+
+  addPresetClip: (presetId, startFrame, trackId, options) => {
+    const state = get();
+    const presetDef = getPresetById(presetId, state.userPresets);
+    if (!presetDef) {
+      set({motionError: `Motion preset "${presetId}" was not found.`});
+      return null;
+    }
+
+    const isTransition = presetDef.compatibility.kind === 'transition';
+    const targetTrack = trackId
+      ? state.tracks.find((t) => t.id === trackId)
+      : state.tracks.find((t) => t.type === 'motion' && !t.locked);
+
+    if (!targetTrack || targetTrack.locked) {
+      set({
+        projectFeedback: {
+          kind: 'warning',
+          message: 'No unlocked compatible track available. Add a Motion track first.',
+        },
+      });
+      return null;
+    }
+
+    const durationFrames = Math.max(
+      1,
+      Math.trunc(options?.durationInFrames ?? presetDef.defaultDurationInFrames),
+    );
+    const resolvedStart = Math.max(0, Math.trunc(startFrame ?? state.currentFrame));
+    const mergedParams = mergePresetDefaults(presetDef);
+    mergedParams.totalDuration = Number((durationFrames / Math.max(1, state.settings.fps)).toFixed(2));
+
+    const clip: MotionClip = {
+      id: createRuntimeId('preset-clip'),
+      trackId: targetTrack.id,
+      kind: 'motion',
+      motionId: presetDef.id,
+      presetId: presetDef.id,
+      presetSchemaVersion: presetDef.schemaVersion,
+      presetParams: mergedParams,
+      isTransition,
+      ...(isTransition
+        ? {
+            transition: {
+              durationInFrames: durationFrames,
+              alignment: options?.alignment ?? 'center',
+              targetTrackId: targetTrack.id,
+              boundaryFrame: options?.boundaryFrame ?? resolvedStart + Math.floor(durationFrames / 2),
+            },
+          }
+        : {}),
+      startFrame: resolvedStart,
+      endFrame: resolvedStart + durationFrames,
+      props: {},
+      position: {x: 0, y: 0},
+      scale: 1,
+    };
+
+    const snapshot = {tracks: state.tracks, selectedClipIds: state.selectedClipIds};
+    const nextRecents = [
+      presetDef.id,
+      ...state.recentPresetIds.filter((id) => id !== presetDef.id),
+    ].slice(0, 12);
+    savePresetPrefsToStorage({
+      favoriteIds: state.favoritePresetIds,
+      recentIds: nextRecents,
+    });
+
+    set({
+      tracks: state.tracks.map((track) =>
+        track.id === targetTrack.id ? {...track, clips: [...track.clips, clip]} : track,
+      ),
+      selectedClipIds: [clip.id],
+      selectedAssetId: null,
+      recentPresetIds: nextRecents,
+      historyPast: [...state.historyPast.slice(-49), snapshot],
+      historyFuture: [],
+    });
+
+    return clip;
+  },
+
+  updatePresetClipParam: (clipId, key, value) => {
+    const state = get();
+    const located = findClipInTracks(state.tracks, clipId);
+    if (!located || located.clip.kind !== 'motion') {
+      return {ok: false, error: 'Preset clip not found.'};
+    }
+    if (located.track.locked) {
+      return {ok: false, error: `Track "${located.track.name}" is locked.`};
+    }
+    const target = located.clip;
+    const nextParams = {...(target.presetParams ?? {}), [key]: value};
+
+    let nextEndFrame = target.endFrame;
+    let nextTransition = target.transition;
+    if (key === 'totalDuration' && typeof value === 'number' && Number.isFinite(value) && value >= 0.2) {
+      const nextDurFrames = Math.max(1, Math.round(value * Math.max(1, state.settings.fps)));
+      nextEndFrame = target.startFrame + nextDurFrames;
+      if (target.isTransition && target.transition) {
+        nextTransition = {...target.transition, durationInFrames: nextDurFrames};
+      }
+    }
+
+    const updatedClip: MotionClip = {
+      ...target,
+      endFrame: nextEndFrame,
+      presetParams: nextParams,
+      ...(nextTransition ? {transition: nextTransition} : {}),
+    };
+
+    const nextTracks = state.tracks.map((track) =>
+      track.id === located.track.id
+        ? {...track, clips: track.clips.map((c) => (c.id === clipId ? updatedClip : c))}
+        : track,
+    );
+    set({tracks: nextTracks});
+    return {ok: true};
+  },
+
+  updatePresetTransition: (clipId, patch) => {
+    const state = get();
+    const located = findClipInTracks(state.tracks, clipId);
+    if (!located || located.clip.kind !== 'motion' || !located.clip.isTransition) {
+      return {ok: false, error: 'Transition clip not found.'};
+    }
+    if (located.track.locked) {
+      return {ok: false, error: `Track "${located.track.name}" is locked.`};
+    }
+    const target = located.clip;
+    const prevDur = Math.max(1, target.endFrame - target.startFrame);
+    const nextDur = Math.max(2, Math.trunc(patch.durationInFrames ?? target.transition?.durationInFrames ?? prevDur));
+    const nextAlign = patch.alignment ?? target.transition?.alignment ?? 'center';
+    const boundary =
+      target.transition?.boundaryFrame ?? target.startFrame + Math.floor(prevDur / 2);
+
+    const nextStart =
+      nextAlign === 'start'
+        ? boundary
+        : nextAlign === 'end'
+          ? Math.max(0, boundary - nextDur)
+          : Math.max(0, boundary - Math.floor(nextDur / 2));
+    const nextEnd = nextStart + nextDur;
+
+    const snapshot = {tracks: state.tracks, selectedClipIds: state.selectedClipIds};
+    const updatedClip: MotionClip = {
+      ...target,
+      startFrame: nextStart,
+      endFrame: nextEnd,
+      presetParams: {
+        ...(target.presetParams ?? {}),
+        totalDuration: Number((nextDur / Math.max(1, state.settings.fps)).toFixed(2)),
+      },
+      transition: {
+        durationInFrames: nextDur,
+        alignment: nextAlign,
+        targetTrackId: target.transition?.targetTrackId ?? located.track.id,
+        boundaryFrame: boundary,
+      },
+    };
+    set({
+      tracks: state.tracks.map((t) =>
+        t.id === located.track.id
+          ? {...t, clips: t.clips.map((c) => (c.id === clipId ? updatedClip : c))}
+          : t,
+      ),
+      historyPast: [...state.historyPast.slice(-49), snapshot],
+      historyFuture: [],
+    });
+    return {ok: true};
+  },
+
+  resetPresetClipSection: (clipId, section) => {
+    const state = get();
+    const located = findClipInTracks(state.tracks, clipId);
+    if (!located || located.clip.kind !== 'motion' || !located.clip.presetId) return;
+    if (located.track.locked) return;
+    const presetDef = getPresetById(located.clip.presetId, state.userPresets);
+    if (!presetDef) return;
+    const snapshot = {tracks: state.tracks, selectedClipIds: state.selectedClipIds};
+    const nextParams = resetPresetSectionParams(presetDef, located.clip.presetParams, section);
+    const nextEnd =
+      section === 'animation'
+        ? located.clip.startFrame + Math.max(1, presetDef.defaultDurationInFrames)
+        : located.clip.endFrame;
+    set({
+      tracks: state.tracks.map((t) =>
+        t.id === located.track.id
+          ? {
+              ...t,
+              clips: t.clips.map((c) =>
+                c.id === clipId ? {...located.clip, endFrame: nextEnd, presetParams: nextParams} : c,
+              ),
+            }
+          : t,
+      ),
+      historyPast: [...state.historyPast.slice(-49), snapshot],
+      historyFuture: [],
+    });
+  },
+
+  resetPresetClipAll: (clipId) => {
+    const state = get();
+    const located = findClipInTracks(state.tracks, clipId);
+    if (!located || located.clip.kind !== 'motion' || !located.clip.presetId) return;
+    if (located.track.locked) return;
+    const presetDef = getPresetById(located.clip.presetId, state.userPresets);
+    if (!presetDef) return;
+    const snapshot = {tracks: state.tracks, selectedClipIds: state.selectedClipIds};
+    const nextParams = resetAllPresetParams(presetDef);
+    set({
+      tracks: state.tracks.map((t) =>
+        t.id === located.track.id
+          ? {
+              ...t,
+              clips: t.clips.map((c) =>
+                c.id === clipId
+                  ? {
+                      ...located.clip,
+                      endFrame: located.clip.startFrame + Math.max(1, presetDef.defaultDurationInFrames),
+                      presetParams: nextParams,
+                      position: {x: 0, y: 0},
+                      scale: 1,
+                    }
+                  : c,
+              ),
+            }
+          : t,
+      ),
+      historyPast: [...state.historyPast.slice(-49), snapshot],
+      historyFuture: [],
+    });
+  },
+
+  savePresetFromClip: (clipId, name, description) => {
+    const state = get();
+    const located = findClipInTracks(state.tracks, clipId);
+    if (!located || located.clip.kind !== 'motion' || !located.clip.presetId) return null;
+    const sourceDef = getPresetById(located.clip.presetId, state.userPresets);
+    if (!sourceDef) return null;
+    const saved = createUserPresetFromInstance({
+      sourcePreset: sourceDef,
+      currentParams: located.clip.presetParams,
+      name,
+      description,
+      durationInFrames: located.clip.endFrame - located.clip.startFrame,
+    });
+    const nextUserPresets = [saved, ...state.userPresets];
+    saveUserPresetsToStorage(nextUserPresets);
+    set({
+      userPresets: nextUserPresets,
+      projectFeedback: {
+        kind: 'info',
+        message: `Saved custom preset "${saved.name}".`,
+      },
+    });
+    return saved;
+  },
+
+  deleteUserPreset: (presetId) => {
+    const state = get();
+    const nextUserPresets = state.userPresets.filter((p) => p.id !== presetId);
+    saveUserPresetsToStorage(nextUserPresets);
+    set({
+      userPresets: nextUserPresets,
+      favoritePresetIds: state.favoritePresetIds.filter((id) => id !== presetId),
+      recentPresetIds: state.recentPresetIds.filter((id) => id !== presetId),
+    });
+  },
   };
 });

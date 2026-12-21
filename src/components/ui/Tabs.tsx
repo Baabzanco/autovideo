@@ -21,7 +21,7 @@ export function Tabs<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="flex items-stretch border-b border-[var(--studio-border-subtle)] bg-[var(--studio-bg-panel)] px-2 gap-1 overflow-x-auto"
+      className="flex items-stretch border-b border-[var(--studio-border-subtle)] bg-[var(--studio-bg-panel)] px-1 gap-0.5 overflow-hidden"
     >
       {items.map((item) => {
         const isActive = item.id === activeId;
@@ -32,8 +32,9 @@ export function Tabs<T extends string>({
             role="tab"
             aria-selected={isActive}
             disabled={item.disabled}
+            title={item.label}
             onClick={() => onChange(item.id)}
-            className={`relative h-9 px-2.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--studio-accent)] disabled:opacity-45 disabled:cursor-not-allowed ${
+            className={`relative flex-1 min-w-0 h-9 px-1.5 text-[11px] font-medium whitespace-nowrap truncate flex items-center justify-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--studio-accent)] disabled:opacity-45 disabled:cursor-not-allowed ${
               isActive
                 ? 'text-[var(--studio-text-primary)]'
                 : 'text-[var(--studio-text-muted)] hover:text-[var(--studio-text-secondary)]'

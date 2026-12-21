@@ -212,25 +212,29 @@ export function validateTimeline(
       }
 
       if (clip.kind === 'motion') {
-        const motionDef = motionMap.get(clip.motionId);
-        if (!motionDef) {
-          pushIssue({
-            id: `${clip.id}-missing-motion`,
-            severity: 'error',
-            code: 'MISSING_MOTION',
-            message: `Motion "${clip.motionId}" is not registered in the Motion Library.`,
-            trackId: track.id,
-            clipId: clip.id,
-          });
-        } else if (motionDef.hasAudio && motionDef.assets && motionDef.assets.length === 0) {
-          pushIssue({
-            id: `${clip.id}-missing-motion-audio`,
-            severity: 'warning',
-            code: 'MISSING_ASSET',
-            message: `Motion "${motionDef.name}" declares audio but lists no packaged sound assets.`,
-            trackId: track.id,
-            clipId: clip.id,
-          });
+        if (clip.presetId) {
+          // Schema-driven Motion Preset clip rendered deterministically via PresetRenderer
+        } else {
+          const motionDef = motionMap.get(clip.motionId);
+          if (!motionDef) {
+            pushIssue({
+              id: `${clip.id}-missing-motion`,
+              severity: 'error',
+              code: 'MISSING_MOTION',
+              message: `Motion "${clip.motionId}" is not registered in the Motion Library.`,
+              trackId: track.id,
+              clipId: clip.id,
+            });
+          } else if (motionDef.hasAudio && motionDef.assets && motionDef.assets.length === 0) {
+            pushIssue({
+              id: `${clip.id}-missing-motion-audio`,
+              severity: 'warning',
+              code: 'MISSING_ASSET',
+              message: `Motion "${motionDef.name}" declares audio but lists no packaged sound assets.`,
+              trackId: track.id,
+              clipId: clip.id,
+            });
+          }
         }
       } else {
         const asset = assetMap.get(clip.assetId);

@@ -149,6 +149,16 @@ export interface MotionClip extends BaseClip {
   props: Record<string, MotionConfigValue>;
   position?: ImagePosition;
   scale?: number;
+  presetId?: string;
+  presetSchemaVersion?: number;
+  presetParams?: Record<string, unknown>;
+  isTransition?: boolean;
+  transition?: {
+    durationInFrames: number;
+    alignment: 'center' | 'start' | 'end';
+    targetTrackId?: string;
+    boundaryFrame?: number;
+  };
 }
 
 export interface AudioClip extends BaseClip {
@@ -173,6 +183,39 @@ export interface TimelineTrack {
   clips: TimelineClip[];
 }
 
+export const TRACK_TYPE_LABELS: Record<TrackType, string> = {
+  image: 'Image',
+  video: 'Video',
+  motion: 'Motion',
+  narration: 'Narration',
+  backgroundMusic: 'Music',
+  sfx: 'SFX',
+};
+
+export function createTrackByType(
+  type: TrackType,
+  existingTracks: ReadonlyArray<TimelineTrack>,
+  customName?: string,
+): TimelineTrack {
+  const sameTypeCount = existingTracks.filter((t) => t.type === type).length;
+  const baseLabel = TRACK_TYPE_LABELS[type];
+  const resolvedName =
+    customName?.trim() || (sameTypeCount === 0 ? baseLabel : `${baseLabel} ${sameTypeCount + 1}`);
+  const uniqueSuffix =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().slice(0, 8)
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  return {
+    id: `track-${type}-${uniqueSuffix}`,
+    type,
+    name: resolvedName,
+    locked: false,
+    muted: false,
+    visible: true,
+    clips: [],
+  };
+}
+
 export type LibraryDragPayload =
   | {
       kind: 'media';
@@ -184,6 +227,14 @@ export type LibraryDragPayload =
       kind: 'motion';
       motionId: string;
       name: string;
+    }
+  | {
+      kind: 'preset';
+      presetId: string;
+      name: string;
+      category: string;
+      isTransition: boolean;
+      defaultDurationInFrames: number;
     };
 
 export function createDefaultTracks(): TimelineTrack[] {
@@ -250,6 +301,12 @@ export function isLibraryPayloadCompatibleWithTrack(
   trackType: TrackType,
 ): boolean {
   if (payload.kind === 'motion') {
+    return trackType === 'motion';
+  }
+  if (payload.kind === 'preset') {
+    if (payload.isTransition) {
+      return trackType === 'motion' || trackType === 'image' || trackType === 'video';
+    }
     return trackType === 'motion';
   }
   if (payload.mediaType === 'image') {

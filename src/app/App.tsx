@@ -236,10 +236,10 @@ export function App() {
                   <ResizableSplit
                     direction="horizontal"
                     primary="first"
-                    defaultSize={296}
-                    minSize={240}
-                    maxSize={440}
-                    minOppositeSize={520}
+                    defaultSize={380}
+                    minSize={330}
+                    maxSize={560}
+                    minOppositeSize={420}
                     ariaLabel="Resize left explorer panel"
                     first={<LeftPanel activeTab={leftTab} onTabChange={setLeftTab} />}
                     second={

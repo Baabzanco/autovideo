@@ -65,12 +65,36 @@ export const videoClipSchema = baseClipSchema.extend({
 
 export const motionPropValueSchema = z.union([z.string(), z.number().finite(), z.boolean()]);
 
+export const transitionMetadataSchema = z.object({
+  durationInFrames: z.number().int().min(1),
+  alignment: z.enum(['center', 'start', 'end']),
+  targetTrackId: z.string().min(1).optional(),
+  boundaryFrame: z.number().int().min(0).optional(),
+});
+
 export const motionClipSchema = baseClipSchema.extend({
   kind: z.literal('motion'),
   motionId: z.string().min(1),
   props: z.record(z.string(), motionPropValueSchema),
   position: point2DSchema.optional(),
   scale: z.number().finite().positive().optional(),
+  presetId: z.string().min(1).optional(),
+  presetSchemaVersion: z.number().int().min(1).optional(),
+  presetParams: z.record(z.string(), z.unknown()).optional(),
+  isTransition: z.boolean().optional(),
+  transition: transitionMetadataSchema.optional(),
+});
+
+export const serializedUserPresetSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  category: z.string().min(1),
+  description: z.string().default(''),
+  sourcePresetId: z.string().min(1),
+  schemaVersion: z.number().int().min(1).default(1),
+  defaultDurationInFrames: z.number().int().min(1),
+  defaultValues: z.record(z.string(), z.unknown()),
+  createdAt: z.string().min(1),
 });
 
 export const audioClipSchema = baseClipSchema.extend({
@@ -135,6 +159,7 @@ export const projectFileSchema = z.object({
   assets: z.array(mediaAssetSchema),
   tracks: z.array(timelineTrackSchema),
   motionsUsed: z.array(motionReferenceSchema).default([]),
+  userPresets: z.array(serializedUserPresetSchema).optional(),
   timelineState: timelineStateSchema,
 });
 
@@ -150,6 +175,7 @@ export interface SerializeProjectInput {
   assets: ReadonlyArray<MediaAsset>;
   tracks: ReadonlyArray<TimelineTrack>;
   motions?: ReadonlyArray<MotionDefinition>;
+  userPresets?: ReadonlyArray<z.infer<typeof serializedUserPresetSchema>>;
   timelineState?: Partial<TimelineStateSnapshot>;
 }
 
@@ -164,7 +190,7 @@ export function serializeProjectFile(input: SerializeProjectInput): ProjectFile 
   const referencedMotionIds = new Set<string>();
   for (const track of input.tracks) {
     for (const clip of track.clips) {
-      if (clip.kind === 'motion') {
+      if (clip.kind === 'motion' && !clip.presetId) {
         referencedMotionIds.add(clip.motionId);
       }
     }
@@ -203,6 +229,9 @@ export function serializeProjectFile(input: SerializeProjectInput): ProjectFile 
       clips: track.clips.map((clip) => ({...clip})) as TimelineClip[],
     })),
     motionsUsed,
+    ...(input.userPresets && input.userPresets.length > 0
+      ? {userPresets: input.userPresets.map((p) => ({...p, defaultValues: {...p.defaultValues}}))}
+      : {}),
     timelineState: {
       currentFrame: Math.max(0, Math.trunc(input.timelineState?.currentFrame ?? 0)),
       zoomPercent: input.timelineState?.zoomPercent ?? 100,

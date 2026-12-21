@@ -80,6 +80,7 @@ export interface RenderStartInput {
   tracks: TimelineTrack[];
   assets?: MediaAsset[];
   motions?: MotionDefinition[];
+  userPresets?: unknown[];
   outputDir?: string;
   outputFilename?: string;
   outputFormat?: OutputFormat;
@@ -498,6 +499,7 @@ export async function startRenderJob(
           settings: input.settings,
           tracks: input.tracks,
           motions: validation.resolvedMotions,
+          userPresets: input.userPresets ?? [],
           assets: validation.resolvedAssets,
           projectId: input.projectId,
           assetBaseUrl,

@@ -37,6 +37,7 @@ import {
   Select,
   Toggle,
 } from '../ui';
+import {DynamicPresetInspector} from './DynamicPresetInspector';
 
 const FIT_MODE_OPTIONS = IMAGE_FIT_MODES.map((mode) => ({
   value: mode,
@@ -486,8 +487,13 @@ export function InspectorPanel({
           </div>
         ) : null}
 
-        {/* MOTION CLIP INSPECTOR */}
-        {selectedMotionClip && selectedMotionDef ? (
+        {/* MOTION PRESET INSPECTOR (Schema-Driven) */}
+        {selectedMotionClip && selectedMotionClip.presetId ? (
+          <DynamicPresetInspector
+            clip={selectedMotionClip}
+            trackLocked={isTrackLocked}
+          />
+        ) : selectedMotionClip && selectedMotionDef ? (
           <div className="flex flex-col gap-4">
             <div className="flex items-center justify-between gap-2 text-[11px]">
               <div className="flex flex-col gap-0.5 min-w-0">

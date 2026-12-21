@@ -8,6 +8,7 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
+import {getBuiltInPresets} from '../../presets/registry';
 import {MainComposition} from '../../remotion/compositions/MainComposition';
 import {useProjectStore} from '../../store/projectStore';
 import type {MotionClip, TimelineTrack} from '../../types/timeline';
@@ -54,6 +55,7 @@ export function PreviewPanel() {
   const assets = useProjectStore((state) => state.assets);
   const tracks = useProjectStore((state) => state.tracks);
   const motions = useProjectStore((state) => state.motions);
+  const userPresets = useProjectStore((state) => state.userPresets);
   const currentFrame = useProjectStore((state) => state.currentFrame);
   const seekRequestVersion = useProjectStore((state) => state.seekRequestVersion);
   const isPlaying = useProjectStore((state) => state.isPlaying);
@@ -121,8 +123,8 @@ export function PreviewPanel() {
   );
 
   const inputProps = useMemo(
-    () => ({settings, tracks, motions, assets, projectId}),
-    [settings, tracks, motions, assets, projectId],
+    () => ({settings, tracks, motions, userPresets, assets, projectId}),
+    [settings, tracks, motions, userPresets, assets, projectId],
   );
 
   const motionNameMap = useMemo(
@@ -130,10 +132,17 @@ export function PreviewPanel() {
     [motions],
   );
 
+  const presetNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of userPresets) map.set(p.id, p.name);
+    for (const p of getBuiltInPresets()) map.set(p.id, p.name);
+    return map;
+  }, [userPresets]);
+
   const activeMotionEntries = useMemo(() => {
     const list: Array<{track: TimelineTrack; clip: MotionClip; name: string}> = [];
     for (const track of tracks) {
-      if (track.type !== 'motion' || !track.visible) continue;
+      if (!track.visible) continue;
       for (const clip of track.clips) {
         if (
           clip.kind === 'motion' &&
@@ -143,13 +152,15 @@ export function PreviewPanel() {
           list.push({
             track,
             clip,
-            name: motionNameMap.get(clip.motionId) ?? clip.motionId,
+            name: clip.presetId
+              ? (presetNameMap.get(clip.presetId) ?? clip.presetId)
+              : (motionNameMap.get(clip.motionId) ?? clip.motionId),
           });
         }
       }
     }
     return list;
-  }, [tracks, currentFrame, motionNameMap]);
+  }, [tracks, currentFrame, motionNameMap, presetNameMap]);
 
   const targetMotionEntry = useMemo(() => {
     if (activeMotionEntries.length === 0) return null;

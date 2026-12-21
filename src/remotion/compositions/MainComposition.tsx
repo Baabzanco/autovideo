@@ -1,5 +1,8 @@
 import type {FC} from 'react';
-import {AbsoluteFill, Img, Sequence} from 'remotion';
+import {AbsoluteFill, Img, Sequence, Video, useCurrentFrame, useVideoConfig} from 'remotion';
+import {PresetRenderer} from '../../presets/PresetRenderer';
+import {getPresetById} from '../../presets/registry';
+import type {MotionPresetDefinition, SerializedUserPreset} from '../../presets/types';
 import {buildProjectAssetUrl, resolveMediaUrl, type MediaAsset} from '../../types/media';
 import type {MotionDefinition} from '../../types/motion';
 import {
@@ -25,9 +28,71 @@ export type MainCompositionProps = {
   imageClips?: ImageClip[];
   motionClips?: MotionClip[];
   motions?: MotionDefinition[];
+  userPresets?: SerializedUserPreset[];
   assets?: MediaAsset[];
   projectId?: string;
   assetBaseUrl?: string;
+};
+
+const PresetSequenceLayer: FC<{
+  preset: MotionPresetDefinition;
+  clip: MotionClip;
+  totalFrames: number;
+  assets: MediaAsset[];
+  projectId: string;
+  assetBaseUrl: string;
+  trackMuted?: boolean;
+}> = ({preset, clip, totalFrames, assets, projectId, assetBaseUrl, trackMuted = false}) => {
+  const localFrame = useCurrentFrame();
+  const {fps, width, height} = useVideoConfig();
+
+  const resolveAssetUrl = (asset: MediaAsset) =>
+    buildProjectAssetUrl(projectId, asset.relativePath, assetBaseUrl);
+
+  const tx = clip.position?.x ?? 0;
+  const ty = clip.position?.y ?? 0;
+  const sc = clip.scale ?? 1;
+  const hasTransform = tx !== 0 || ty !== 0 || sc !== 1;
+
+  const content = (
+    <PresetRenderer
+      preset={preset}
+      params={clip.presetParams}
+      localFrame={localFrame}
+      totalFrames={totalFrames}
+      fps={fps}
+      width={width}
+      height={height}
+      mode="stage"
+      assets={assets}
+      resolveAssetUrl={resolveAssetUrl}
+      renderVideo={({src, offsetFrames, muted, style, className}) => (
+        <Video
+          src={src}
+          trimBefore={Math.max(0, Math.round(offsetFrames))}
+          muted={trackMuted || muted}
+          style={style}
+          className={className}
+        />
+      )}
+    />
+  );
+
+  if (hasTransform) {
+    return (
+      <AbsoluteFill
+        style={{
+          transform: `translate3d(${tx}px, ${ty}px, 0) scale(${sc})`,
+          transformOrigin: 'center center',
+          pointerEvents: 'none',
+        }}
+      >
+        {content}
+      </AbsoluteFill>
+    );
+  }
+
+  return <AbsoluteFill style={{pointerEvents: 'none'}}>{content}</AbsoluteFill>;
 };
 
 function resolveEffectiveTracks(
@@ -56,6 +121,7 @@ export const MainComposition: FC<MainCompositionProps> = ({
   imageClips,
   motionClips,
   motions = [],
+  userPresets = [],
   assets = [],
   projectId = 'default-project',
   assetBaseUrl = '',
@@ -76,6 +142,9 @@ export const MainComposition: FC<MainCompositionProps> = ({
   const imageTracks = resolvedTracks.filter((t) => t.type === 'image' && t.visible);
   const videoTracks = resolvedTracks.filter((t) => t.type === 'video' && t.visible);
   const motionTracks = resolvedTracks.filter((t) => t.type === 'motion' && t.visible);
+  const visibleVisualTracks = resolvedTracks.filter(
+    (t) => (t.type === 'image' || t.type === 'video' || t.type === 'motion') && t.visible,
+  );
   const audioTracks = resolvedTracks.filter(
     (t) =>
       t.type === 'narration' || t.type === 'backgroundMusic' || t.type === 'sfx',
@@ -164,7 +233,7 @@ export const MainComposition: FC<MainCompositionProps> = ({
 
       {motionTracks.flatMap((track) =>
         track.clips.map((clip) => {
-          if (clip.kind !== 'motion') return null;
+          if (clip.kind !== 'motion' || clip.presetId) return null;
           const motionDef = motionMap.get(clip.motionId);
           if (!motionDef) {
             return null;
@@ -205,6 +274,34 @@ export const MainComposition: FC<MainCompositionProps> = ({
                   assetBaseUrl={assetBaseUrl}
                 />
               )}
+            </Sequence>
+          );
+        }),
+      )}
+
+      {/* Schema-driven Motion Presets & Transitions across all visible visual tracks */}
+      {visibleVisualTracks.flatMap((track) =>
+        track.clips.map((clip) => {
+          if (clip.kind !== 'motion' || !clip.presetId) return null;
+          const presetDef = getPresetById(clip.presetId, userPresets);
+          if (!presetDef) return null;
+          const durationInFrames = clipToBounds(clip.startFrame, clip.endFrame);
+          if (!durationInFrames) return null;
+          return (
+            <Sequence
+              key={clip.id}
+              from={clip.startFrame}
+              durationInFrames={durationInFrames}
+            >
+              <PresetSequenceLayer
+                preset={presetDef}
+                clip={clip}
+                totalFrames={clip.endFrame - clip.startFrame}
+                assets={assets}
+                projectId={projectId}
+                assetBaseUrl={assetBaseUrl}
+                trackMuted={track.muted}
+              />
             </Sequence>
           );
         }),

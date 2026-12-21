@@ -7,7 +7,7 @@ import dotenv from "dotenv";
 import express2 from "express";
 
 // server/routes/media.ts
-import crypto from "node:crypto";
+import crypto2 from "node:crypto";
 import fs3 from "node:fs";
 import fsp2 from "node:fs/promises";
 import os from "node:os";
@@ -516,7 +516,7 @@ mediaRouter.post("/import", handleMultipart, async (req, res) => {
       const stats = await fsp2.stat(absolutePath);
       const probe = await probeMediaFile(absolutePath, assetType);
       const asset = {
-        id: crypto.randomUUID(),
+        id: crypto2.randomUUID(),
         name: path2.basename(file.originalname),
         type: assetType,
         relativePath: `${relPrefix}/${filename}`,
@@ -550,7 +550,7 @@ mediaRouter.post("/import", handleMultipart, async (req, res) => {
       await fsp2.copyFile(resolvedSource, absolutePath);
       const probe = await probeMediaFile(absolutePath, assetType);
       const asset = {
-        id: crypto.randomUUID(),
+        id: crypto2.randomUUID(),
         name: path2.basename(resolvedSource),
         type: assetType,
         relativePath: `${relPrefix}/${filename}`,
@@ -1436,12 +1436,34 @@ var videoClipSchema = baseClipSchema.extend({
   offsetFrames: z4.number().int().min(0)
 });
 var motionPropValueSchema = z4.union([z4.string(), z4.number().finite(), z4.boolean()]);
+var transitionMetadataSchema = z4.object({
+  durationInFrames: z4.number().int().min(1),
+  alignment: z4.enum(["center", "start", "end"]),
+  targetTrackId: z4.string().min(1).optional(),
+  boundaryFrame: z4.number().int().min(0).optional()
+});
 var motionClipSchema = baseClipSchema.extend({
   kind: z4.literal("motion"),
   motionId: z4.string().min(1),
   props: z4.record(z4.string(), motionPropValueSchema),
   position: point2DSchema.optional(),
-  scale: z4.number().finite().positive().optional()
+  scale: z4.number().finite().positive().optional(),
+  presetId: z4.string().min(1).optional(),
+  presetSchemaVersion: z4.number().int().min(1).optional(),
+  presetParams: z4.record(z4.string(), z4.unknown()).optional(),
+  isTransition: z4.boolean().optional(),
+  transition: transitionMetadataSchema.optional()
+});
+var serializedUserPresetSchema = z4.object({
+  id: z4.string().min(1),
+  name: z4.string().min(1),
+  category: z4.string().min(1),
+  description: z4.string().default(""),
+  sourcePresetId: z4.string().min(1),
+  schemaVersion: z4.number().int().min(1).default(1),
+  defaultDurationInFrames: z4.number().int().min(1),
+  defaultValues: z4.record(z4.string(), z4.unknown()),
+  createdAt: z4.string().min(1)
 });
 var audioClipSchema = baseClipSchema.extend({
   kind: z4.literal("audio"),
@@ -1494,6 +1516,7 @@ var projectFileSchema = z4.object({
   assets: z4.array(mediaAssetSchema),
   tracks: z4.array(timelineTrackSchema),
   motionsUsed: z4.array(motionReferenceSchema).default([]),
+  userPresets: z4.array(serializedUserPresetSchema).optional(),
   timelineState: timelineStateSchema
 });
 function parseProjectFile(raw) {
@@ -1878,7 +1901,7 @@ import path7 from "node:path";
 import { Router as Router4 } from "express";
 
 // server/render/remotionRenderer.ts
-import crypto2 from "node:crypto";
+import crypto3 from "node:crypto";
 import { EventEmitter } from "node:events";
 import fs7 from "node:fs";
 import fsp6 from "node:fs/promises";
@@ -2235,25 +2258,28 @@ function validateTimeline(settings, tracks, assets, motions) {
         });
       }
       if (clip.kind === "motion") {
-        const motionDef = motionMap.get(clip.motionId);
-        if (!motionDef) {
-          pushIssue({
-            id: `${clip.id}-missing-motion`,
-            severity: "error",
-            code: "MISSING_MOTION",
-            message: `Motion "${clip.motionId}" is not registered in the Motion Library.`,
-            trackId: track.id,
-            clipId: clip.id
-          });
-        } else if (motionDef.hasAudio && motionDef.assets && motionDef.assets.length === 0) {
-          pushIssue({
-            id: `${clip.id}-missing-motion-audio`,
-            severity: "warning",
-            code: "MISSING_ASSET",
-            message: `Motion "${motionDef.name}" declares audio but lists no packaged sound assets.`,
-            trackId: track.id,
-            clipId: clip.id
-          });
+        if (clip.presetId) {
+        } else {
+          const motionDef = motionMap.get(clip.motionId);
+          if (!motionDef) {
+            pushIssue({
+              id: `${clip.id}-missing-motion`,
+              severity: "error",
+              code: "MISSING_MOTION",
+              message: `Motion "${clip.motionId}" is not registered in the Motion Library.`,
+              trackId: track.id,
+              clipId: clip.id
+            });
+          } else if (motionDef.hasAudio && motionDef.assets && motionDef.assets.length === 0) {
+            pushIssue({
+              id: `${clip.id}-missing-motion-audio`,
+              severity: "warning",
+              code: "MISSING_ASSET",
+              message: `Motion "${motionDef.name}" declares audio but lists no packaged sound assets.`,
+              trackId: track.id,
+              clipId: clip.id
+            });
+          }
         }
       } else {
         const asset = assetMap.get(clip.assetId);
@@ -2633,7 +2659,7 @@ async function startRenderJob(input) {
     outputFilename: input.outputFilename,
     outputFormat
   });
-  const jobId = crypto2.randomUUID();
+  const jobId = crypto3.randomUUID();
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const { cancelSignal, cancel } = makeCancelSignal();
   const job = {
@@ -2676,6 +2702,7 @@ async function startRenderJob(input) {
           settings: input.settings,
           tracks: input.tracks,
           motions: validation.resolvedMotions,
+          userPresets: input.userPresets ?? [],
           assets: validation.resolvedAssets,
           projectId: input.projectId,
           assetBaseUrl

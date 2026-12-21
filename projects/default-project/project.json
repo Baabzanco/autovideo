@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "projectId": "default-project",
   "createdAt": "2026-12-21T12:11:12.963Z",
-  "updatedAt": "2026-12-21T12:13:53.469Z",
+  "updatedAt": "2026-12-21T13:10:12.883Z",
   "settings": {
     "name": "Untitled Project",
     "width": 3840,
@@ -57,6 +57,86 @@
       "locked": false,
       "muted": false,
       "visible": true,
+      "clips": [
+        {
+          "id": "91551ef0-1352-4759-91cd-31571c21db43",
+          "trackId": "track-motion",
+          "startFrame": 111,
+          "endFrame": 201,
+          "kind": "motion",
+          "motionId": "kinetic-word-pop",
+          "props": {},
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "presetId": "kinetic-word-pop",
+          "presetSchemaVersion": 1,
+          "presetParams": {
+            "headline": "MAKE EVERY FRAME COUNT",
+            "kicker": "NEW RELEASE",
+            "highlightLastWord": true,
+            "useGradientText": false,
+            "posX": 0,
+            "posY": 0,
+            "widthPct": 88,
+            "heightPct": 52,
+            "scale": 1,
+            "rotation": 0,
+            "anchorPoint": "center",
+            "alignment": "center",
+            "opacity": 1,
+            "accentColor": "#a490c2",
+            "gradient": "linear-gradient(120deg, #e6e6fa 0%, #a490c2 55%, #6366f1 100%)",
+            "bgColor": "#1b1228",
+            "bgOpacity": 0,
+            "borderColor": "#a490c2",
+            "borderWidth": 0,
+            "cornerRadius": 16,
+            "shadowStrength": 0.7,
+            "backdropBlur": 0,
+            "blendMode": "normal",
+            "fontFamily": "Inter, system-ui, -apple-system, sans-serif",
+            "fontWeight": "900",
+            "fontSize": 64,
+            "lineHeight": 1.05,
+            "letterSpacing": -1,
+            "textAlign": "center",
+            "textTransform": "uppercase",
+            "textColor": "#ffffff",
+            "textStrokeColor": "#1b1228",
+            "textStrokeWidth": 0,
+            "totalDuration": 3,
+            "entranceDuration": 0.7,
+            "holdDuration": 1.7,
+            "exitDuration": 0.5,
+            "delay": 0,
+            "stagger": 0.11,
+            "direction": "up",
+            "travelDistance": 52,
+            "easing": "overshoot",
+            "bezierCurve": [
+              0.22,
+              1,
+              0.36,
+              1
+            ],
+            "overshoot": 0.45,
+            "loopMode": "none",
+            "reverse": false
+          },
+          "isTransition": false
+        }
+      ]
+    },
+    {
+      "id": "track-motion-4e65c0c4",
+      "type": "motion",
+      "name": "Motion 2",
+      "locked": false,
+      "muted": false,
+      "visible": true,
       "clips": []
     },
     {
@@ -76,23 +156,81 @@
       "muted": false,
       "visible": true,
       "clips": []
-    },
-    {
-      "id": "track-sfx",
-      "type": "sfx",
-      "name": "SFX",
-      "locked": false,
-      "muted": false,
-      "visible": true,
-      "clips": []
     }
   ],
   "motionsUsed": [],
+  "userPresets": [
+    {
+      "id": "user-preset-mxxaljr0-8l49a",
+      "name": "E2E Kinetic Custom",
+      "category": "Kinetic Typography",
+      "description": "Saved from Word Stagger Pop",
+      "sourcePresetId": "kinetic-word-pop",
+      "schemaVersion": 1,
+      "defaultDurationInFrames": 90,
+      "defaultValues": {
+        "headline": "MAKE EVERY FRAME COUNT",
+        "kicker": "NEW RELEASE",
+        "highlightLastWord": true,
+        "useGradientText": false,
+        "posX": 0,
+        "posY": 0,
+        "widthPct": 88,
+        "heightPct": 52,
+        "scale": 1,
+        "rotation": 0,
+        "anchorPoint": "center",
+        "alignment": "center",
+        "opacity": 1,
+        "accentColor": "#a490c2",
+        "gradient": "linear-gradient(120deg, #e6e6fa 0%, #a490c2 55%, #6366f1 100%)",
+        "bgColor": "#1b1228",
+        "bgOpacity": 0,
+        "borderColor": "#a490c2",
+        "borderWidth": 0,
+        "cornerRadius": 16,
+        "shadowStrength": 0.7,
+        "backdropBlur": 0,
+        "blendMode": "normal",
+        "fontFamily": "Inter, system-ui, -apple-system, sans-serif",
+        "fontWeight": "900",
+        "fontSize": 64,
+        "lineHeight": 1.05,
+        "letterSpacing": -1,
+        "textAlign": "center",
+        "textTransform": "uppercase",
+        "textColor": "#ffffff",
+        "textStrokeColor": "#1b1228",
+        "textStrokeWidth": 0,
+        "totalDuration": 3,
+        "entranceDuration": 0.7,
+        "holdDuration": 1.7,
+        "exitDuration": 0.5,
+        "delay": 0,
+        "stagger": 0.11,
+        "direction": "up",
+        "travelDistance": 52,
+        "easing": "overshoot",
+        "bezierCurve": [
+          0.22,
+          1,
+          0.36,
+          1
+        ],
+        "overshoot": 0.45,
+        "loopMode": "none",
+        "reverse": false
+      },
+      "createdAt": "2026-12-21T13:10:12.540Z"
+    }
+  ],
   "timelineState": {
     "currentFrame": 111,
     "zoomPercent": 100,
     "snapToFrames": true,
     "smartMotionEnabled": true,
-    "selectedClipIds": []
+    "selectedClipIds": [
+      "91551ef0-1352-4759-91cd-31571c21db43"
+    ]
   }
 }

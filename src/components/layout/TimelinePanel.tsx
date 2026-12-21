@@ -11,9 +11,12 @@ import {
 import {useProjectStore} from '../../store/projectStore';
 import {fetchWaveformPeaks} from '../../services/waveformApi';
 import type {MediaAsset} from '../../types/media';
+import {getAllPresets} from '../../presets/registry';
 import {
   IMAGE_MOTION_SHORT_LABELS,
   isLibraryPayloadCompatibleWithTrack,
+  TRACK_TYPE_LABELS,
+  TRACK_TYPES,
   type LibraryDragPayload,
   type TimelineClip,
   type TrackType,
@@ -40,6 +43,7 @@ import {
   IconMic,
   IconMotion,
   IconMusic,
+  IconPlus,
   IconShuffle,
   IconTrash,
   IconVideo,
@@ -248,6 +252,13 @@ export function TimelinePanel() {
   const toggleTrackLocked = useProjectStore((state) => state.toggleTrackLocked);
   const toggleTrackMuted = useProjectStore((state) => state.toggleTrackMuted);
   const toggleTrackVisible = useProjectStore((state) => state.toggleTrackVisible);
+  const addTrack = useProjectStore((state) => state.addTrack);
+  const removeTrack = useProjectStore((state) => state.removeTrack);
+  const undo = useProjectStore((state) => state.undo);
+  const redo = useProjectStore((state) => state.redo);
+  const historyPastCount = useProjectStore((state) => state.historyPast.length);
+  const historyFutureCount = useProjectStore((state) => state.historyFuture.length);
+  const userPresets = useProjectStore((state) => state.userPresets);
   const setSnapToFrames = useProjectStore((state) => state.setSnapToFrames);
   const setDraggingLibraryItem = useProjectStore((state) => state.setDraggingLibraryItem);
   const dropLibraryItemOnTrack = useProjectStore((state) => state.dropLibraryItemOnTrack);
@@ -262,6 +273,8 @@ export function TimelinePanel() {
   const zoomPercent = useProjectStore((state) => state.timelineZoomPercent);
   const setZoomPercent = useProjectStore((state) => state.setTimelineZoomPercent);
   const [showIssuesList, setShowIssuesList] = useState<boolean>(false);
+  const [showAddTrackMenu, setShowAddTrackMenu] = useState<boolean>(false);
+  const [confirmDeleteTrackId, setConfirmDeleteTrackId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{
     trackId: string;
     compatible: boolean;
@@ -270,8 +283,51 @@ export function TimelinePanel() {
   const [activeInteractionInfo, setActiveInteractionInfo] = useState<string | null>(null);
 
   const canvasScrollRef = useRef<HTMLDivElement>(null);
+  const addTrackMenuRef = useRef<HTMLDivElement>(null);
   const dragSessionRef = useRef<DragSession | null>(null);
   const scrubbingRulerRef = useRef<boolean>(false);
+
+  // Close "+ Track" dropdown on outside click
+  useEffect(() => {
+    if (!showAddTrackMenu) return;
+    const handleOutside = (event: MouseEvent) => {
+      if (addTrackMenuRef.current && !addTrackMenuRef.current.contains(event.target as Node)) {
+        setShowAddTrackMenu(false);
+      }
+    };
+    window.addEventListener('mousedown', handleOutside);
+    return () => window.removeEventListener('mousedown', handleOutside);
+  }, [showAddTrackMenu]);
+
+  // Global Undo / Redo keyboard shortcuts (Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl/Cmd+Y)
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const mod = event.metaKey || event.ctrlKey;
+      if (!mod) return;
+      if (event.key.toLowerCase() === 'z' && !event.shiftKey) {
+        event.preventDefault();
+        undo();
+      } else if (
+        (event.key.toLowerCase() === 'z' && event.shiftKey) ||
+        event.key.toLowerCase() === 'y'
+      ) {
+        event.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [undo, redo]);
 
   const validationReport = useMemo(
     () => validateTimeline(settings, tracks, assets, motions),
@@ -317,6 +373,10 @@ export function TimelinePanel() {
   const motionNameMap = useMemo(
     () => new Map(motions.map((motion) => [motion.id, motion.name])),
     [motions],
+  );
+  const presetNameMap = useMemo(
+    () => new Map(getAllPresets(userPresets).map((preset) => [preset.id, preset.name])),
+    [userPresets],
   );
 
   const ticks = useMemo(() => {
@@ -689,6 +749,9 @@ export function TimelinePanel() {
 
   const getClipLabel = (clip: TimelineClip): string => {
     if (clip.kind === 'motion') {
+      if (clip.presetId) {
+        return presetNameMap.get(clip.presetId) ?? clip.presetId;
+      }
       return motionNameMap.get(clip.motionId) ?? clip.motionId;
     }
     return assetNameMap.get(clip.assetId) ?? `${clip.kind} clip`;
@@ -739,6 +802,28 @@ export function TimelinePanel() {
             title="Toggle frame & clip-edge snapping"
           >
             Snap
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={historyPastCount === 0}
+            onClick={() => undo()}
+            title="Undo (Ctrl/Cmd+Z)"
+            data-testid="timeline-undo-btn"
+          >
+            Undo
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={historyFutureCount === 0}
+            onClick={() => redo()}
+            title="Redo (Ctrl/Cmd+Shift+Z)"
+            data-testid="timeline-redo-btn"
+          >
+            Redo
           </Button>
 
           <IconButton
@@ -850,10 +935,47 @@ export function TimelinePanel() {
 
       <div className="flex-1 min-h-0 flex overflow-hidden bg-[var(--studio-bg-app)]">
         {/* Fixed Left Track Headers */}
-        <div className="w-44 sm:w-48 shrink-0 border-r border-[var(--studio-border-default)] bg-[var(--studio-bg-panel)] flex flex-col overflow-y-auto">
-          <div className="h-7 shrink-0 px-3 border-b border-[var(--studio-border-subtle)] flex items-center justify-between text-[10px] font-medium text-[var(--studio-text-muted)]">
+        <div className="w-48 sm:w-56 shrink-0 border-r border-[var(--studio-border-default)] bg-[var(--studio-bg-panel)] flex flex-col overflow-y-auto">
+          <div className="h-7 shrink-0 px-2.5 border-b border-[var(--studio-border-subtle)] flex items-center justify-between text-[10px] font-medium text-[var(--studio-text-muted)]">
             <span>Tracks ({tracks.length})</span>
-            <span className="font-mono tabular-nums">{fps} fps</span>
+            <div ref={addTrackMenuRef} className="relative">
+              <button
+                type="button"
+                data-testid="add-track-btn"
+                onClick={() => setShowAddTrackMenu((prev) => !prev)}
+                className="h-5 px-1.5 rounded-[var(--studio-radius-sm)] border border-[var(--studio-border-default)] bg-[var(--studio-bg-elevated)] hover:border-[var(--studio-accent)] hover:text-[var(--studio-accent)] text-[10px] font-semibold flex items-center gap-0.5 transition-colors"
+                title="Add a new timeline track"
+              >
+                <IconPlus size={10} />
+                <span>Track</span>
+              </button>
+              {showAddTrackMenu ? (
+                <div
+                  role="menu"
+                  data-testid="add-track-menu"
+                  className="absolute right-0 top-6 z-50 w-36 rounded-[var(--studio-radius-sm)] border border-[var(--studio-border-default)] bg-[var(--studio-bg-panel)] shadow-lg py-1"
+                >
+                  {TRACK_TYPES.map((tType) => (
+                    <button
+                      key={tType}
+                      type="button"
+                      role="menuitem"
+                      data-testid={`add-track-${tType}`}
+                      onClick={() => {
+                        addTrack(tType);
+                        setShowAddTrackMenu(false);
+                      }}
+                      className="w-full px-2.5 py-1.5 text-left text-[11px] text-[var(--studio-text-primary)] hover:bg-[var(--studio-accent)]/15 hover:text-[var(--studio-accent)] flex items-center gap-2 transition-colors"
+                    >
+                      <span style={{color: TRACK_VISUAL_META[tType].accentVar}} className="flex items-center">
+                        {TRACK_VISUAL_META[tType].icon}
+                      </span>
+                      <span>+ {TRACK_TYPE_LABELS[tType]}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
           </div>
 
           <div className="flex-1 flex flex-col">
@@ -862,57 +984,105 @@ export function TimelinePanel() {
               const isVisualTrack =
                 track.type === 'image' || track.type === 'video' || track.type === 'motion';
               const hasAudio = track.type !== 'image';
+              const isConfirmingDelete = confirmDeleteTrackId === track.id;
 
               return (
                 <div
                   key={track.id}
-                  className="h-[var(--studio-track-height)] shrink-0 px-2.5 border-b border-[var(--studio-border-subtle)] flex items-center justify-between gap-1.5 hover:bg-[var(--studio-bg-elevated)]/60 transition-colors"
+                  data-testid={`track-header-${track.id}`}
+                  data-track-header-type={track.type}
+                  className="h-[var(--studio-track-height)] shrink-0 px-2 border-b border-[var(--studio-border-subtle)] flex items-center justify-between gap-1 hover:bg-[var(--studio-bg-elevated)]/60 transition-colors"
                 >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span style={{color: meta.accentVar}} className="shrink-0 flex items-center">
-                      {meta.icon}
-                    </span>
-                    <span className="text-xs font-medium text-[var(--studio-text-primary)] truncate">
-                      {track.name}
-                    </span>
-                    <span className="font-mono text-[9px] tabular-nums text-[var(--studio-text-disabled)] shrink-0">
-                      {track.clips.length}
-                    </span>
-                  </div>
+                  {isConfirmingDelete ? (
+                    <div className="w-full flex items-center justify-between gap-1 text-[10px]">
+                      <span className="text-red-400 font-medium truncate">
+                        Delete {track.name}?
+                      </span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmDeleteTrackId(null);
+                            removeTrack(track.id);
+                          }}
+                          className="px-1.5 py-0.5 rounded bg-red-600 text-white font-semibold hover:bg-red-500"
+                        >
+                          Yes
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteTrackId(null)}
+                          className="px-1.5 py-0.5 rounded bg-[var(--studio-bg-elevated)] text-[var(--studio-text-secondary)]"
+                        >
+                          No
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span style={{color: meta.accentVar}} className="shrink-0 flex items-center">
+                          {meta.icon}
+                        </span>
+                        <span className="text-xs font-medium text-[var(--studio-text-primary)] truncate">
+                          {track.name}
+                        </span>
+                        <span className="font-mono text-[9px] tabular-nums text-[var(--studio-text-disabled)] shrink-0">
+                          {track.clips.length}
+                        </span>
+                      </div>
 
-                  <div className="flex items-center gap-0.5 shrink-0">
-                    {isVisualTrack ? (
-                      <IconButton
-                        label={track.visible ? `Hide ${track.name}` : `Show ${track.name}`}
-                        icon={track.visible ? <IconEye size={11} /> : <IconEyeOff size={11} />}
-                        size="sm"
-                        active={!track.visible}
-                        onClick={() => toggleTrackVisible(track.id)}
-                        title={track.visible ? 'Visible' : 'Hidden'}
-                        className="!h-6 !w-6"
-                      />
-                    ) : null}
-                    {hasAudio ? (
-                      <IconButton
-                        label={track.muted ? `Unmute ${track.name}` : `Mute ${track.name}`}
-                        icon={track.muted ? <IconVolumeMute size={11} /> : <IconVolume size={11} />}
-                        size="sm"
-                        active={track.muted}
-                        onClick={() => toggleTrackMuted(track.id)}
-                        title={track.muted ? 'Muted' : 'Audio enabled'}
-                        className="!h-6 !w-6"
-                      />
-                    ) : null}
-                    <IconButton
-                      label={track.locked ? `Unlock ${track.name}` : `Lock ${track.name}`}
-                      icon={<IconLock size={11} />}
-                      size="sm"
-                      active={track.locked}
-                      onClick={() => toggleTrackLocked(track.id)}
-                      title={track.locked ? 'Track locked' : 'Lock track'}
-                      className="!h-6 !w-6"
-                    />
-                  </div>
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        {isVisualTrack ? (
+                          <IconButton
+                            label={track.visible ? `Hide ${track.name}` : `Show ${track.name}`}
+                            icon={track.visible ? <IconEye size={11} /> : <IconEyeOff size={11} />}
+                            size="sm"
+                            active={!track.visible}
+                            onClick={() => toggleTrackVisible(track.id)}
+                            title={track.visible ? 'Visible' : 'Hidden'}
+                            className="!h-6 !w-5"
+                          />
+                        ) : null}
+                        {hasAudio ? (
+                          <IconButton
+                            label={track.muted ? `Unmute ${track.name}` : `Mute ${track.name}`}
+                            icon={track.muted ? <IconVolumeMute size={11} /> : <IconVolume size={11} />}
+                            size="sm"
+                            active={track.muted}
+                            onClick={() => toggleTrackMuted(track.id)}
+                            title={track.muted ? 'Muted' : 'Audio enabled'}
+                            className="!h-6 !w-5"
+                          />
+                        ) : null}
+                        <IconButton
+                          label={track.locked ? `Unlock ${track.name}` : `Lock ${track.name}`}
+                          icon={<IconLock size={11} />}
+                          size="sm"
+                          active={track.locked}
+                          onClick={() => toggleTrackLocked(track.id)}
+                          title={track.locked ? 'Track locked' : 'Lock track'}
+                          className="!h-6 !w-5"
+                        />
+                        <IconButton
+                          label={`Delete ${track.name} track`}
+                          icon={<IconTrash size={11} />}
+                          size="sm"
+                          disabled={tracks.length <= 1}
+                          onClick={() => {
+                            if (track.clips.length > 0) {
+                              setConfirmDeleteTrackId(track.id);
+                            } else {
+                              removeTrack(track.id);
+                            }
+                          }}
+                          title={tracks.length <= 1 ? 'At least one track required' : `Remove ${track.name} track`}
+                          data-testid={`delete-track-${track.id}`}
+                          className="!h-6 !w-5 hover:!text-red-400"
+                        />
+                      </div>
+                    </>
+                  )}
                 </div>
               );
             })}
@@ -1104,13 +1274,27 @@ export function TimelinePanel() {
                           ) : null}
 
                           <div className="relative z-10 flex-1 min-w-0 px-1 flex items-center justify-between gap-1 overflow-hidden">
-                            <span className="text-[11px] font-medium truncate">
-                              {label}
+                            <span className="text-[11px] font-medium truncate flex items-center gap-1">
+                              {clip.kind === 'motion' && clip.isTransition ? (
+                                <span
+                                  aria-hidden="true"
+                                  className="text-[9px] text-amber-300 shrink-0"
+                                  title="Transition clip"
+                                >
+                                  ◆
+                                </span>
+                              ) : null}
+                              <span className="truncate">{label}</span>
                             </span>
                             <div className="flex items-center gap-1 shrink-0">
                               {clip.kind === 'image' && clip.motionType !== 'static' && widthPx > 90 ? (
                                 <span className="px-1 py-px rounded-[2px] bg-black/30 font-mono text-[9px] text-white/90">
                                   {IMAGE_MOTION_SHORT_LABELS[clip.motionType]}
+                                </span>
+                              ) : null}
+                              {clip.kind === 'motion' && clip.isTransition && widthPx > 72 ? (
+                                <span className="px-1 py-px rounded-[2px] bg-amber-500/30 font-mono text-[8px] text-amber-100 uppercase">
+                                  {clip.transition?.alignment ?? 'center'}
                                 </span>
                               ) : null}
                               <span className="font-mono text-[9px] tabular-nums opacity-85">
