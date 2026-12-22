@@ -1,4 +1,9 @@
 import {z} from 'zod';
+import {
+  DEFAULT_MOTION_BRAND,
+  motionBrandSchema,
+  type MotionBrandConfig,
+} from '../presets/brand';
 import {framesToSeconds} from '../utils/timing';
 
 export const FPS_OPTIONS = [24, 25, 30, 50, 60] as const;
@@ -44,6 +49,7 @@ export interface ProjectSettings {
   quality: RenderQuality;
   audioSampleRate: AudioSampleRate;
   durationPolicy: DurationPolicy;
+  motionBrand?: MotionBrandConfig;
 }
 
 export function isSafeMediaUrl(value: string): boolean {
@@ -98,6 +104,7 @@ export const projectSettingsSchema = z.object({
   quality: z.enum(QUALITY_PRESETS),
   audioSampleRate: z.union([z.literal(44100), z.literal(48000)]),
   durationPolicy: z.enum(DURATION_POLICIES),
+  motionBrand: motionBrandSchema.optional(),
 });
 
 export const DEFAULT_PROJECT_SETTINGS: ProjectSettings = {
@@ -113,6 +120,7 @@ export const DEFAULT_PROJECT_SETTINGS: ProjectSettings = {
   quality: 'high',
   audioSampleRate: 48000,
   durationPolicy: 'fixed',
+  motionBrand: DEFAULT_MOTION_BRAND,
 };
 
 export function findResolutionPresetId(width: number, height: number): string {

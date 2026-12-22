@@ -60,6 +60,12 @@ export const SampleSceneArtwork: React.FC<{
   variant: 'before' | 'after' | 'clipA' | 'clipB';
   label?: string;
 }> = ({variant, label}) => {
+  const uid = React.useId().replace(/:/g, '');
+  const rawSkyId = `baRawSky-${uid}`;
+  const gradedSkyId = `baGradedSky-${uid}`;
+  const sunGlowId = `baSunGlow-${uid}`;
+  const waterId = `baWater-${uid}`;
+
   if (variant === 'before') {
     return (
       <div
@@ -78,13 +84,13 @@ export const SampleSceneArtwork: React.FC<{
           style={{position: 'absolute', inset: 0, width: '100%', height: '100%'}}
         >
           <defs>
-            <linearGradient id="baRawSky" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={rawSkyId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#525b66" />
               <stop offset="65%" stopColor="#858e99" />
               <stop offset="100%" stopColor="#68707a" />
             </linearGradient>
           </defs>
-          <rect width="800" height="450" fill="url(#baRawSky)" />
+          <rect width="800" height="450" fill={`url(#${rawSkyId})`} />
           <circle cx="585" cy="118" r="52" fill="#cbd5e1" opacity="0.48" />
           {/* Soft muted clouds */}
           <ellipse cx="220" cy="115" rx="95" ry="20" fill="#d1d5db" opacity="0.22" />
@@ -141,26 +147,26 @@ export const SampleSceneArtwork: React.FC<{
           style={{position: 'absolute', inset: 0, width: '100%', height: '100%'}}
         >
           <defs>
-            <linearGradient id="baGradedSky" x1="0" y1="0" x2="0.2" y2="1">
+            <linearGradient id={gradedSkyId} x1="0" y1="0" x2="0.2" y2="1">
               <stop offset="0%" stopColor="#1e1b4b" />
               <stop offset="42%" stopColor="#6d28d9" />
               <stop offset="76%" stopColor="#ea580c" />
               <stop offset="100%" stopColor="#fbbf24" />
             </linearGradient>
-            <radialGradient id="baSunGlow" cx="585" cy="118" r="185" gradientUnits="userSpaceOnUse">
+            <radialGradient id={sunGlowId} cx="585" cy="118" r="185" gradientUnits="userSpaceOnUse">
               <stop offset="0%" stopColor="#fef3c7" stopOpacity="1" />
               <stop offset="30%" stopColor="#fbbf24" stopOpacity="0.82" />
               <stop offset="70%" stopColor="#f97316" stopOpacity="0.25" />
               <stop offset="100%" stopColor="#7c3aed" stopOpacity="0" />
             </radialGradient>
-            <linearGradient id="baWater" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={waterId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#7c2d12" />
               <stop offset="45%" stopColor="#312e81" />
               <stop offset="100%" stopColor="#0f172a" />
             </linearGradient>
           </defs>
-          <rect width="800" height="450" fill="url(#baGradedSky)" />
-          <circle cx="585" cy="118" r="185" fill="url(#baSunGlow)" />
+          <rect width="800" height="450" fill={`url(#${gradedSkyId})`} />
+          <circle cx="585" cy="118" r="185" fill={`url(#${sunGlowId})`} />
           <circle cx="585" cy="118" r="52" fill="#fef3c7" />
           {/* Warm lit clouds */}
           <ellipse cx="220" cy="115" rx="95" ry="20" fill="#fed7aa" opacity="0.45" />
@@ -179,7 +185,7 @@ export const SampleSceneArtwork: React.FC<{
             <rect x="296" y="342" width="18" height="25" fill="#0f172a" />
           </g>
           {/* Shimmering water reflection */}
-          <rect x="0" y="367" width="800" height="83" fill="url(#baWater)" />
+          <rect x="0" y="367" width="800" height="83" fill={`url(#${waterId})`} />
           <ellipse cx="585" cy="390" rx="85" ry="7" fill="#fbbf24" opacity="0.6" />
           <ellipse cx="585" cy="408" rx="64" ry="5" fill="#fde047" opacity="0.45" />
           <ellipse cx="320" cy="396" rx="45" ry="4" fill="#fbbf24" opacity="0.38" />

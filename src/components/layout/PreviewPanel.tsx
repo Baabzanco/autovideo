@@ -9,6 +9,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import {CALLOUT_PRESET_IDS} from '../../presets/calloutDefinitions';
+import {parseBoolean, parseNumber} from '../../presets/easing';
 import {getBuiltInPresets} from '../../presets/registry';
 import {MainComposition} from '../../remotion/compositions/MainComposition';
 import {useProjectStore} from '../../store/projectStore';
@@ -41,12 +42,17 @@ const SPEED_OPTIONS = [
 const PLAYER_STYLE: CSSProperties = {width: '100%', height: '100%'};
 
 interface StageMotionDragSession {
+  mode: 'move' | 'scale' | 'rotate';
   clipId: string;
   motionName: string;
   startClientX: number;
   startClientY: number;
   initialX: number;
   initialY: number;
+  initialScale: number;
+  initialRotation: number;
+  anchorClientX: number;
+  anchorClientY: number;
   rectWidth: number;
   rectHeight: number;
 }
@@ -99,11 +105,16 @@ export function PreviewPanel() {
     [],
   );
 
+  const updatePresetClipParam = useProjectStore((state) => state.updatePresetClipParam);
+  const [showSafeAreaGuides, setShowSafeAreaGuides] = useState(false);
+
   const [draggingMotionHud, setDraggingMotionHud] = useState<{
     clipId: string;
     motionName: string;
     x: number;
     y: number;
+    scale: number;
+    rotation: number;
     snappedX: boolean;
     snappedY: boolean;
   } | null>(null);
@@ -275,11 +286,63 @@ export function PreviewPanel() {
     }
   }, [isPlaying]);
 
-  // Window pointer listeners for dragging motion position directly on the preview canvas
+  // Window pointer listeners for moving, scaling, or rotating active motion directly on the preview canvas
   useEffect(() => {
     const handlePointerMove = (event: PointerEvent) => {
       const session = motionDragRef.current;
       if (!session) return;
+
+      if (session.mode === 'scale') {
+        const dx = event.clientX - session.anchorClientX;
+        const dy = event.clientY - session.anchorClientY;
+        const dist = Math.hypot(dx, dy);
+        const startDist = Math.max(24, Math.hypot(session.startClientX - session.anchorClientX, session.startClientY - session.anchorClientY));
+        const rawScale = Math.max(0.25, Math.min(3, session.initialScale * (dist / startDist)));
+        const nextScale = event.shiftKey
+          ? Math.round(rawScale * 10) / 10
+          : Math.round(rawScale * 100) / 100;
+        updateClip(session.clipId, {scale: nextScale});
+        setDraggingMotionHud({
+          clipId: session.clipId,
+          motionName: session.motionName,
+          x: session.initialX,
+          y: session.initialY,
+          scale: nextScale,
+          rotation: session.initialRotation,
+          snappedX: false,
+          snappedY: false,
+        });
+        return;
+      }
+
+      if (session.mode === 'rotate') {
+        const startAngle = Math.atan2(
+          session.startClientY - session.anchorClientY,
+          session.startClientX - session.anchorClientX,
+        );
+        const curAngle = Math.atan2(
+          event.clientY - session.anchorClientY,
+          event.clientX - session.anchorClientX,
+        );
+        const deltaDeg = ((curAngle - startAngle) * 180) / Math.PI;
+        let nextRot = Math.round(session.initialRotation + deltaDeg);
+        if (event.shiftKey) {
+          nextRot = Math.round(nextRot / 15) * 15;
+        }
+        nextRot = Math.max(-180, Math.min(180, nextRot));
+        updatePresetClipParam(session.clipId, 'rotation', nextRot);
+        setDraggingMotionHud({
+          clipId: session.clipId,
+          motionName: session.motionName,
+          x: session.initialX,
+          y: session.initialY,
+          scale: session.initialScale,
+          rotation: nextRot,
+          snappedX: false,
+          snappedY: false,
+        });
+        return;
+      }
 
       const scaleX = settings.width / Math.max(1, session.rectWidth);
       const scaleY = settings.height / Math.max(1, session.rectHeight);
@@ -301,6 +364,8 @@ export function PreviewPanel() {
         motionName: session.motionName,
         x: nextX,
         y: nextY,
+        scale: session.initialScale,
+        rotation: session.initialRotation,
         snappedX,
         snappedY,
       });
@@ -319,9 +384,12 @@ export function PreviewPanel() {
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
     };
-  }, [settings.height, settings.width, updateClip]);
+  }, [settings.height, settings.width, updateClip, updatePresetClipParam]);
 
-  const handleStagePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+  const startStageTransformDrag = (
+    event: ReactPointerEvent<HTMLElement>,
+    mode: 'move' | 'scale' | 'rotate',
+  ) => {
     if (event.button !== 0) return;
     if (!targetMotionEntry || targetMotionEntry.track.locked) return;
     const rect = previewFrameRef.current?.getBoundingClientRect();
@@ -336,14 +404,23 @@ export function PreviewPanel() {
 
     const initialX = targetMotionEntry.clip.position?.x ?? 0;
     const initialY = targetMotionEntry.clip.position?.y ?? 0;
+    const initialScale = targetMotionEntry.clip.scale ?? 1;
+    const initialRotation = parseNumber(targetMotionEntry.clip.presetParams?.rotation, 0);
+    const anchorClientX = rect.left + rect.width * (0.5 + initialX / Math.max(1, settings.width));
+    const anchorClientY = rect.top + rect.height * (0.5 + initialY / Math.max(1, settings.height));
 
     motionDragRef.current = {
+      mode,
       clipId: targetMotionEntry.clip.id,
       motionName: targetMotionEntry.name,
       startClientX: event.clientX,
       startClientY: event.clientY,
       initialX,
       initialY,
+      initialScale,
+      initialRotation,
+      anchorClientX,
+      anchorClientY,
       rectWidth: rect.width,
       rectHeight: rect.height,
     };
@@ -353,9 +430,15 @@ export function PreviewPanel() {
       motionName: targetMotionEntry.name,
       x: initialX,
       y: initialY,
+      scale: initialScale,
+      rotation: initialRotation,
       snappedX: initialX === 0,
       snappedY: initialY === 0,
     });
+  };
+
+  const handleStagePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    startStageTransformDrag(event, 'move');
   };
 
   const handlePlay = () => {
@@ -447,9 +530,25 @@ export function PreviewPanel() {
     <Panel
       title="Program Monitor"
       headerRight={
-        <span className="font-mono text-[11px] tabular-nums text-[var(--studio-text-muted)]">
-          {settings.width}×{settings.height} · {settings.fps} fps · {effectiveDurationInFrames}f
-        </span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            data-testid="toggle-safe-guides-btn"
+            aria-pressed={showSafeAreaGuides}
+            onClick={() => setShowSafeAreaGuides((prev) => !prev)}
+            className={`px-1.5 py-0.5 rounded-[var(--studio-radius-sm)] border text-[10px] font-medium transition-colors ${
+              showSafeAreaGuides
+                ? 'bg-[var(--studio-accent)]/20 border-[var(--studio-accent)] text-[var(--studio-accent)]'
+                : 'bg-[var(--studio-bg-elevated)] border-[var(--studio-border-default)] text-[var(--studio-text-muted)] hover:text-[var(--studio-text-primary)]'
+            }`}
+            title="Toggle Action & Title Safe Area Guides (non-exporting)"
+          >
+            Safe Guides
+          </button>
+          <span className="font-mono text-[11px] tabular-nums text-[var(--studio-text-muted)]">
+            {settings.width}×{settings.height} · {settings.fps} fps · {effectiveDurationInFrames}f
+          </span>
+        </div>
       }
       className="h-full"
     >
@@ -486,7 +585,21 @@ export function PreviewPanel() {
             />
           </ErrorBoundary>
 
-          {/* Interactive Motion Canvas Drag-and-Drop Overlay */}
+          {/* Non-exporting Action & Title Safe Area Guides */}
+          {showSafeAreaGuides ? (
+            <div
+              data-testid="safe-area-guides"
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-10"
+            >
+              <div className="absolute inset-[5%] border border-dashed border-cyan-400/55" />
+              <div className="absolute inset-[10%] border border-dashed border-amber-400/55" />
+              <div className="absolute inset-y-0 left-1/2 w-px bg-cyan-400/25" />
+              <div className="absolute inset-x-0 top-1/2 h-px bg-cyan-400/25" />
+            </div>
+          ) : null}
+
+          {/* Interactive Motion Canvas Drag-and-Drop, Bounding Box Scale & Rotation Overlay */}
           {activeMotionEntries.length > 0 && !isPlaying ? (
             <div
               data-testid="motion-stage-overlay"
@@ -504,7 +617,7 @@ export function PreviewPanel() {
                     : 'cursor-grab'
               }`}
             >
-              {/* Center alignment guides while dragging */}
+              {/* Center & Edge alignment guides while dragging */}
               {draggingMotionHud ? (
                 <>
                   <div
@@ -519,21 +632,88 @@ export function PreviewPanel() {
                       draggingMotionHud.snappedY ? 'bg-violet-400' : 'bg-white/20'
                     }`}
                   />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-[5%] border border-dashed border-violet-300/30"
+                  />
                 </>
               ) : null}
 
-              {/* Subtle reticle showing current offset anchor of active selected motion (hidden when callout handles are active) */}
-              {targetMotionEntry && !CALLOUT_PRESET_IDS.has(targetMotionEntry.clip.presetId ?? '') ? (
+              {/* Non-exporting YouTube End Screen Layout Alignment Guides */}
+              {targetMotionEntry?.clip.presetId === 'yt-end-screen' &&
+              parseBoolean(targetMotionEntry.clip.presetParams?.showEndScreenGuides, false) ? (
                 <div
+                  data-testid="end-screen-guides"
                   aria-hidden="true"
-                  style={{left: `${anchorLeftPct}%`, top: `${anchorTopPct}%`}}
-                  className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center transition-opacity ${
-                    draggingMotionHud ? 'opacity-100' : 'opacity-45 group-hover:opacity-90'
+                  className="pointer-events-none absolute inset-0"
+                >
+                  <div
+                    style={{
+                      left: `${parseNumber(targetMotionEntry.clip.presetParams?.video1X, 28)}%`,
+                      top: `${parseNumber(targetMotionEntry.clip.presetParams?.video1Y, 56)}%`,
+                    }}
+                    className="absolute -translate-x-1/2 -translate-y-1/2 w-[32%] aspect-video border-2 border-dashed border-sky-400/80 rounded-md"
+                  />
+                  <div
+                    style={{
+                      left: `${parseNumber(targetMotionEntry.clip.presetParams?.video2X, 72)}%`,
+                      top: `${parseNumber(targetMotionEntry.clip.presetParams?.video2Y, 56)}%`,
+                    }}
+                    className="absolute -translate-x-1/2 -translate-y-1/2 w-[32%] aspect-video border-2 border-dashed border-sky-400/80 rounded-md"
+                  />
+                  <div
+                    style={{
+                      left: `${parseNumber(targetMotionEntry.clip.presetParams?.channelX, 50)}%`,
+                      top: `${parseNumber(targetMotionEntry.clip.presetParams?.channelY, 78)}%`,
+                    }}
+                    className="absolute -translate-x-1/2 -translate-y-1/2 px-4 py-2 border-2 border-dashed border-rose-400/80 rounded-full text-[9px] font-mono text-rose-200 bg-black/40"
+                  >
+                    CHANNEL SLOT (EDITOR GUIDE)
+                  </div>
+                </div>
+              ) : null}
+
+              {/* Bounding box + corner scale & top rotation handles for active non-callout, non-transition motion */}
+              {targetMotionEntry &&
+              !targetMotionEntry.clip.isTransition &&
+              !CALLOUT_PRESET_IDS.has(targetMotionEntry.clip.presetId ?? '') ? (
+                <div
+                  data-testid="motion-bounding-box"
+                  style={{
+                    left: `${anchorLeftPct}%`,
+                    top: `${anchorTopPct}%`,
+                    transform: `translate(-50%, -50%) scale(${Math.max(0.45, Math.min(2.2, targetMotionEntry.clip.scale ?? 1))})`,
+                  }}
+                  className={`pointer-events-none absolute w-36 h-20 rounded border border-dashed transition-opacity ${
+                    draggingMotionHud
+                      ? 'border-violet-400 opacity-100'
+                      : 'border-violet-400/60 opacity-0 group-hover:opacity-100'
                   }`}
                 >
-                  <div className="w-5 h-5 rounded-full border border-violet-400 bg-violet-500/20 flex items-center justify-center shadow-sm">
-                    <div className="w-1.5 h-1.5 rounded-full bg-violet-300" />
-                  </div>
+                  <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full border border-violet-300 bg-violet-500/30" />
+
+                  {!targetMotionEntry.track.locked ? (
+                    <>
+                      {/* Top rotation handle */}
+                      <button
+                        type="button"
+                        aria-label="Rotate overlay"
+                        data-testid="stage-rotate-handle"
+                        onPointerDown={(e) => startStageTransformDrag(e, 'rotate')}
+                        title="Drag to rotate (Shift snaps 15°)"
+                        className="pointer-events-auto absolute -top-5 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-amber-400 border border-white shadow cursor-grab active:cursor-grabbing"
+                      />
+                      {/* Bottom-right scale handle */}
+                      <button
+                        type="button"
+                        aria-label="Resize overlay scale"
+                        data-testid="stage-scale-handle"
+                        onPointerDown={(e) => startStageTransformDrag(e, 'scale')}
+                        title="Drag to resize (Shift snaps 0.1x)"
+                        className="pointer-events-auto absolute -bottom-1.5 -right-1.5 w-3 h-3 rounded-sm bg-violet-400 border border-white shadow cursor-nwse-resize"
+                      />
+                    </>
+                  ) : null}
                 </div>
               ) : null}
 
@@ -580,27 +760,28 @@ export function PreviewPanel() {
 
                 {draggingMotionHud ? (
                   <div className="px-2 py-0.5 rounded-[var(--studio-radius-sm)] bg-black/80 border border-violet-400/60 font-mono text-[10px] text-violet-200 shrink-0">
-                    X: {draggingMotionHud.x}px · Y: {draggingMotionHud.y}px
+                    X: {draggingMotionHud.x}px · Y: {draggingMotionHud.y}px · {draggingMotionHud.scale.toFixed(2)}× · {draggingMotionHud.rotation}°
                   </div>
                 ) : targetMotionEntry && !targetMotionEntry.track.locked ? (
                   <div className="hidden sm:flex items-center gap-1.5 pointer-events-auto">
-                    {(targetTx !== 0 || targetTy !== 0) ? (
+                    {(targetTx !== 0 || targetTy !== 0 || (targetMotionEntry.clip.scale ?? 1) !== 1) ? (
                       <button
                         type="button"
                         onClick={() =>
                           updateClip(targetMotionEntry.clip.id, {
                             position: {x: 0, y: 0},
+                            scale: 1,
                           })
                         }
                         className="px-1.5 py-0.5 rounded-[var(--studio-radius-sm)] bg-black/65 border border-white/15 text-[10px] text-slate-200 hover:bg-black/85"
                       >
-                        Reset Pos
+                        Reset Transform
                       </button>
                     ) : null}
                     <span className="px-2 py-0.5 rounded-[var(--studio-radius-sm)] bg-black/55 border border-white/10 text-[10px] text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
                       {CALLOUT_PRESET_IDS.has(targetMotionEntry.clip.presetId ?? '')
                         ? 'Drag handles to adjust'
-                        : 'Drag on stage to move'}
+                        : 'Drag stage to move · corner to scale'}
                     </span>
                   </div>
                 ) : null}

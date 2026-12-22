@@ -1,4 +1,5 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
+import type {MotionBrandConfig} from '../../presets/brand';
 import {SampleSceneArtwork} from '../../presets/BeforeAfterRenderer';
 import {PresetRenderer} from '../../presets/PresetRenderer';
 import type {MotionPresetDefinition} from '../../presets/types';
@@ -29,12 +30,20 @@ function subscribeActivePreview(listener: PreviewListener): () => void {
   };
 }
 
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 export interface PresetPreviewCanvasProps {
   preset: MotionPresetDefinition;
   previewKey: string;
   fps?: number;
   hoverDelayMs?: number;
   aspectRatio?: '16:9' | '9:16' | '1:1';
+  motionBrand?: MotionBrandConfig | null;
   className?: string;
 }
 
@@ -44,6 +53,7 @@ export const PresetPreviewCanvas: React.FC<PresetPreviewCanvasProps> = ({
   fps = 30,
   hoverDelayMs = 170,
   aspectRatio = '16:9',
+  motionBrand,
   className = '',
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -65,6 +75,18 @@ export const PresetPreviewCanvas: React.FC<PresetPreviewCanvasProps> = ({
 
   const [displayFrame, setDisplayFrame] = useState(posterFrame);
 
+  const stopPreview = useCallback(() => {
+    if (hoverTimerRef.current !== null) {
+      clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+    if (getActivePresetPreviewId() === previewKey) {
+      setActivePresetPreviewId(null);
+    }
+    setIsPlaying(false);
+    setDisplayFrame(posterFrame);
+  }, [previewKey, posterFrame]);
+
   // Stop rendering / reset when off-screen
   useEffect(() => {
     const el = containerRef.current;
@@ -75,22 +97,26 @@ export const PresetPreviewCanvas: React.FC<PresetPreviewCanvasProps> = ({
         if (!entry) return;
         setIsVisible(entry.isIntersecting);
         if (!entry.isIntersecting) {
-          if (hoverTimerRef.current !== null) {
-            clearTimeout(hoverTimerRef.current);
-            hoverTimerRef.current = null;
-          }
-          if (getActivePresetPreviewId() === previewKey) {
-            setActivePresetPreviewId(null);
-          }
-          setIsPlaying(false);
-          setDisplayFrame(posterFrame);
+          stopPreview();
         }
       },
       {threshold: 0.08},
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [previewKey, posterFrame]);
+  }, [stopPreview]);
+
+  // Pause active hover playback automatically if browser tab becomes hidden
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const handleVisibility = () => {
+      if (document.hidden) {
+        stopPreview();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [stopPreview]);
 
   // Listen to global single-active-preview coordinator
   useEffect(() => {
@@ -158,19 +184,9 @@ export const PresetPreviewCanvas: React.FC<PresetPreviewCanvasProps> = ({
     setIsPlaying(true);
   }, [isVisible, previewKey]);
 
-  const stopPreview = useCallback(() => {
-    if (hoverTimerRef.current !== null) {
-      clearTimeout(hoverTimerRef.current);
-      hoverTimerRef.current = null;
-    }
-    if (getActivePresetPreviewId() === previewKey) {
-      setActivePresetPreviewId(null);
-    }
-    setIsPlaying(false);
-    setDisplayFrame(posterFrame);
-  }, [previewKey, posterFrame]);
-
   const handlePointerEnter = useCallback(() => {
+    // Respect OS prefers-reduced-motion for hover autoplay while still allowing explicit Play button clicks
+    if (prefersReducedMotion()) return;
     if (hoverTimerRef.current !== null) clearTimeout(hoverTimerRef.current);
     hoverTimerRef.current = setTimeout(() => {
       hoverTimerRef.current = null;
@@ -196,6 +212,7 @@ export const PresetPreviewCanvas: React.FC<PresetPreviewCanvasProps> = ({
 
   const handleFocus = useCallback(
     (event: React.FocusEvent<HTMLDivElement>) => {
+      if (prefersReducedMotion()) return;
       if (event.target.matches(':focus-visible')) {
         startPreview();
       }
@@ -211,6 +228,7 @@ export const PresetPreviewCanvas: React.FC<PresetPreviewCanvasProps> = ({
         : {width: 320, height: 180};
 
   const progressPct = isPlaying ? Math.min(100, (displayFrame / Math.max(1, totalPreviewFrames - 1)) * 100) : 0;
+  const showCustomPoster = Boolean(!isPlaying && preset.thumbnailDataUrl);
 
   return (
     <div
@@ -224,32 +242,44 @@ export const PresetPreviewCanvas: React.FC<PresetPreviewCanvasProps> = ({
       className={`relative w-full aspect-video rounded-md overflow-hidden border border-[var(--studio-border-subtle)] bg-[#140e20] select-none ${className}`}
     >
       {isVisible ? (
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            background:
-              preset.previewConfig.backgroundStyle === 'light'
-                ? 'linear-gradient(135deg, #e6e6fa 0%, #cfcbe8 100%)'
-                : 'radial-gradient(circle at 25% 20%, rgba(164,144,194,0.16), transparent 55%), linear-gradient(145deg, #1b1228 0%, #2b1e3e 100%)',
-          }}
-        >
-          {preset.category === 'Animated Callouts' ||
-          (preset.category === 'Quote Animation' && preset.previewConfig.backgroundStyle === 'media') ? (
-            <div style={{position: 'absolute', inset: 0, opacity: 0.9}}>
-              <SampleSceneArtwork variant="after" />
-            </div>
-          ) : null}
-          <PresetRenderer
-            preset={preset}
-            localFrame={displayFrame}
-            totalFrames={totalPreviewFrames}
-            fps={fps}
-            width={dims.width}
-            height={dims.height}
-            mode="preview"
+        showCustomPoster ? (
+          <img
+            src={preset.thumbnailDataUrl}
+            alt={`${preset.name} custom thumbnail`}
+            className="w-full h-full object-cover"
           />
-        </div>
+        ) : (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background:
+                preset.previewConfig.backgroundStyle === 'light'
+                  ? 'linear-gradient(135deg, #e6e6fa 0%, #cfcbe8 100%)'
+                  : 'radial-gradient(circle at 25% 20%, rgba(164,144,194,0.16), transparent 55%), linear-gradient(145deg, #1b1228 0%, #2b1e3e 100%)',
+            }}
+          >
+            {preset.category === 'Animated Callouts' ||
+            ((preset.category === 'Quote Animation' ||
+              preset.category === 'Chapter Titles' ||
+              preset.category === 'YouTube Motion Graphics') &&
+              preset.previewConfig.backgroundStyle === 'media') ? (
+              <div style={{position: 'absolute', inset: 0, opacity: preset.category === 'YouTube Motion Graphics' ? 0.72 : 0.9}}>
+                <SampleSceneArtwork variant="after" />
+              </div>
+            ) : null}
+            <PresetRenderer
+              preset={preset}
+              localFrame={displayFrame}
+              totalFrames={totalPreviewFrames}
+              fps={fps}
+              width={dims.width}
+              height={dims.height}
+              mode="preview"
+              motionBrand={motionBrand}
+            />
+          </div>
+        )
       ) : (
         <div className="absolute inset-0 flex items-center justify-center text-[10px] text-[var(--studio-text-muted)]">
           {preset.name}

@@ -3,14 +3,22 @@ import type {MediaAsset} from '../types/media';
 import {
   BEFORE_AFTER_PRESET_IDS,
   BeforeAfterRenderer,
-  SampleSceneArtwork,
   type RenderVideoFn,
 } from './BeforeAfterRenderer';
 import {CALLOUT_PRESET_IDS} from './calloutDefinitions';
 import {CalloutRenderer} from './calloutRenderer';
 import {QUOTE_PRESET_IDS} from './quoteDefinitions';
 import {QuoteRenderer} from './quoteRenderer';
-import {clamp, clamp01, parseBoolean, parseNumber, parseString} from './easing';
+import {KINETIC_PRESET_IDS} from './kineticDefinitions';
+import {KineticRenderer} from './kineticRenderer';
+import {TRANSITION_PRESET_IDS} from './transitionDefinitions';
+import {TransitionRenderer} from './transitionRenderer';
+import {CHAPTER_PRESET_IDS} from './chapterDefinitions';
+import {ChapterRenderer} from './chapterRenderer';
+import {YOUTUBE_PRESET_IDS} from './youtubeDefinitions';
+import {YouTubeRenderer} from './youtubeRenderer';
+import {DEFAULT_MOTION_BRAND, resolveBrandPresetParams, type MotionBrandConfig} from './brand';
+import {clamp, clamp01, parseNumber, parseString} from './easing';
 import {mergePresetDefaults} from './registry';
 import type {MotionPresetDefinition, PresetParams} from './types';
 
@@ -65,10 +73,13 @@ export interface PresetRendererProps {
   width: number;
   height: number;
   mode?: 'stage' | 'preview';
+  motionBrand?: MotionBrandConfig | null;
   assets?: ReadonlyArray<MediaAsset>;
   resolveAssetUrl?: (asset: MediaAsset) => string;
   renderVideo?: RenderVideoFn;
   renderUnderlay?: () => React.ReactNode;
+  renderOutgoing?: () => React.ReactNode;
+  renderIncoming?: () => React.ReactNode;
 }
 
 export const PresetRenderer: React.FC<PresetRendererProps> = ({
@@ -80,12 +91,16 @@ export const PresetRenderer: React.FC<PresetRendererProps> = ({
   width,
   height,
   mode = 'stage',
+  motionBrand = DEFAULT_MOTION_BRAND,
   assets = [],
   resolveAssetUrl,
   renderVideo,
   renderUnderlay,
+  renderOutgoing,
+  renderIncoming,
 }) => {
-  const params: PresetParams = mergePresetDefaults(preset, rawParams);
+  const mergedParams = mergePresetDefaults(preset, rawParams);
+  const params: PresetParams = resolveBrandPresetParams(preset, mergedParams, motionBrand);
   const effectiveId = preset.isUserPreset && preset.sourcePresetId ? preset.sourcePresetId : preset.id;
 
   const evalState = preset.evaluateAnimation({
@@ -134,17 +149,6 @@ export const PresetRenderer: React.FC<PresetRendererProps> = ({
   const travelDistance = parseNumber(params.travelDistance, 48) * unitScale;
   const direction = parseString(params.direction, 'up');
 
-  const resolveMediaUrl = (slotValue: unknown): string | null => {
-    const val = typeof slotValue === 'string' ? slotValue.trim() : '';
-    if (!val) return null;
-    if (val.startsWith('http://') || val.startsWith('https://') || val.startsWith('/') || val.startsWith('data:')) {
-      return val;
-    }
-    const found = assets.find((a) => a.id === val);
-    if (!found) return null;
-    return resolveAssetUrl ? resolveAssetUrl(found) : null;
-  };
-
   const textStyle: React.CSSProperties = {
     fontFamily,
     fontWeight,
@@ -192,189 +196,23 @@ export const PresetRenderer: React.FC<PresetRendererProps> = ({
     opacity: opacity * evalState.clampedPresence,
   };
 
-  // ── TRANSITION PRESETS ────────────────────────────────────────────────────
-  if (effectiveId === 'trans-whip-slide') {
-    const p = evalState.transitionProgress;
-    const isRight = direction === 'right';
-    const isUp = direction === 'up';
-    const isDown = direction === 'down';
-    const sign = isRight || isDown ? 1 : -1;
-    const vertical = isUp || isDown;
-    const slideOffsetA = vertical ? `translateY(${p * 100 * sign}%)` : `translateX(${p * 100 * sign}%)`;
-    const slideOffsetB = vertical
-      ? `translateY(${(p - 1) * 100 * sign}%)`
-      : `translateX(${(p - 1) * 100 * sign}%)`;
-    const flashOpacity = parseBoolean(params.flashBar, true) ? Math.sin(p * Math.PI) * 0.85 : 0;
-    const wipeLabel = parseString(params.wipeLabel, '');
-
-    if (mode === 'stage') {
-      // On stage, render a crisp sweeping directional wipe bar across the cut boundary
-      const barPos = (p * 140 - 20) * (isRight || isDown ? -1 : 1) + (isRight || isDown ? 100 : 0);
-      return (
-        <div style={{position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none', opacity}}>
-          <div
-            style={{
-              position: 'absolute',
-              ...(vertical
-                ? {left: 0, right: 0, height: '42%', top: `${barPos}%`}
-                : {top: 0, bottom: 0, width: '42%', left: `${barPos}%`}),
-              background: gradient,
-              opacity: Math.sin(p * Math.PI) * 0.92,
-              filter: backdropBlur > 0 ? `blur(${Math.sin(p * Math.PI) * backdropBlur * 0.8}px)` : undefined,
-              boxShadow: `0 0 ${40 * unitScale}px ${accentColor}`,
-            }}
-          />
-          {wipeLabel && Math.sin(p * Math.PI) > 0.35 && (
-            <div style={{position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: Math.sin(p * Math.PI)}}>
-              <span style={{...textStyle, letterSpacing: '0.2em'}}>{wipeLabel}</span>
-            </div>
-          )}
-        </div>
-      );
-    }
-
+  // ── CUSTOM TRANSITIONS (8 Modular Presets) ────────────────────────────────
+  if (TRANSITION_PRESET_IDS.has(effectiveId)) {
     return (
-      <div style={{position: 'absolute', inset: 0, overflow: 'hidden', fontSize: `${Math.max(10, 22 * unitScale)}px`}}>
-        <div style={{position: 'absolute', inset: 0, transform: slideOffsetA, filter: `blur(${Math.sin(p * Math.PI) * 3}px)`}}>
-          <SampleSceneArtwork variant="clipA" />
-        </div>
-        <div style={{position: 'absolute', inset: 0, transform: slideOffsetB, filter: `blur(${Math.sin(p * Math.PI) * 3}px)`}}>
-          <SampleSceneArtwork variant="clipB" />
-        </div>
-        {flashOpacity > 0.02 && (
-          <div
-            style={{
-              position: 'absolute',
-              ...(vertical ? {left: 0, right: 0, height: '16%', top: `${42}%`} : {top: 0, bottom: 0, width: '16%', left: `${42}%`}),
-              background: gradient,
-              opacity: flashOpacity,
-              mixBlendMode: 'screen',
-            }}
-          />
-        )}
-      </div>
-    );
-  }
-
-  if (effectiveId === 'trans-zoom-blur') {
-    const p = evalState.transitionProgress;
-    const peak = Math.sin(p * Math.PI);
-    const zoomAmount = clamp(parseNumber(params.zoomAmount, 1.28), 1.02, 2);
-    const blurPeak = Math.max(0, parseNumber(params.blurPeak, 14)) * unitScale;
-
-    if (mode === 'stage') {
-      return (
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            pointerEvents: 'none',
-            background: `radial-gradient(circle, ${hexToRgba(accentColor, peak * 0.42)} 0%, ${hexToRgba(bgColor, peak * bgOpacity)} 100%)`,
-            backdropFilter: `blur(${peak * blurPeak}px)`,
-            WebkitBackdropFilter: `blur(${peak * blurPeak}px)`,
-            opacity: peak * opacity,
-          }}
-        />
-      );
-    }
-
-    return (
-      <div style={{position: 'absolute', inset: 0, overflow: 'hidden', fontSize: `${Math.max(10, 22 * unitScale)}px`}}>
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            transform: `scale(${1 + p * (zoomAmount - 1)})`,
-            opacity: 1 - p,
-            filter: `blur(${peak * blurPeak}px)`,
-          }}
-        >
-          <SampleSceneArtwork variant="clipA" />
-        </div>
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            transform: `scale(${zoomAmount - p * (zoomAmount - 1)})`,
-            opacity: p,
-            filter: `blur(${peak * blurPeak}px)`,
-          }}
-        >
-          <SampleSceneArtwork variant="clipB" />
-        </div>
-      </div>
-    );
-  }
-
-  if (effectiveId === 'trans-iris-wipe') {
-    const p = evalState.transitionProgress;
-    const ox = clamp(parseNumber(params.originX, 50), 0, 100);
-    const oy = clamp(parseNumber(params.originY, 50), 0, 100);
-    const rimGlow = parseBoolean(params.rimGlow, true);
-    const radiusPct = p * 125;
-
-    if (mode === 'stage') {
-      const ringAlpha = Math.sin(p * Math.PI);
-      return (
-        <div style={{position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden', opacity}}>
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              background: `radial-gradient(circle at ${ox}% ${oy}%, transparent ${Math.max(0, radiusPct - 8)}%, ${hexToRgba(bgColor, bgOpacity * ringAlpha)} ${radiusPct}%, transparent ${radiusPct + 6}%)`,
-            }}
-          />
-          {rimGlow && ringAlpha > 0.05 && (
-            <div
-              style={{
-                position: 'absolute',
-                left: `${ox}%`,
-                top: `${oy}%`,
-                width: `${radiusPct * 1.42}%`,
-                aspectRatio: '1 / 1',
-                transform: 'translate(-50%, -50%)',
-                borderRadius: '999px',
-                border: `${Math.max(2, borderWidth)}px solid ${borderColor}`,
-                boxShadow: `0 0 ${24 * unitScale}px ${accentColor}`,
-                opacity: ringAlpha,
-              }}
-            />
-          )}
-        </div>
-      );
-    }
-
-    return (
-      <div style={{position: 'absolute', inset: 0, overflow: 'hidden', fontSize: `${Math.max(10, 22 * unitScale)}px`}}>
-        <div style={{position: 'absolute', inset: 0}}>
-          <SampleSceneArtwork variant="clipA" />
-        </div>
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            clipPath: `circle(${radiusPct}% at ${ox}% ${oy}%)`,
-          }}
-        >
-          <SampleSceneArtwork variant="clipB" />
-        </div>
-        {rimGlow && p > 0.03 && p < 0.97 && (
-          <div
-            style={{
-              position: 'absolute',
-              left: `${ox}%`,
-              top: `${oy}%`,
-              width: `${radiusPct * 1.55}%`,
-              aspectRatio: '1 / 1',
-              transform: 'translate(-50%, -50%)',
-              borderRadius: '999px',
-              border: `${Math.max(1.5, borderWidth)}px solid ${borderColor}`,
-              boxShadow: `0 0 ${14 * unitScale}px ${accentColor}`,
-              opacity: Math.sin(p * Math.PI),
-            }}
-          />
-        )}
-      </div>
+      <TransitionRenderer
+        presetId={effectiveId}
+        params={params}
+        localFrame={localFrame}
+        totalFrames={totalFrames}
+        width={width}
+        height={height}
+        unitScale={unitScale}
+        mode={mode}
+        accentColor={accentColor}
+        opacity={opacity}
+        renderOutgoing={renderOutgoing}
+        renderIncoming={renderIncoming}
+      />
     );
   }
 
@@ -476,288 +314,84 @@ export const PresetRenderer: React.FC<PresetRendererProps> = ({
     );
   }
 
-  // ── KINETIC TYPOGRAPHY ────────────────────────────────────────────────────
-  if (effectiveId === 'kinetic-word-pop') {
-    const headline = parseString(params.headline, 'MAKE EVERY FRAME COUNT');
-    const kicker = parseString(params.kicker, '');
-    const highlightLastWord = parseBoolean(params.highlightLastWord, true);
-    const useGradientText = parseBoolean(params.useGradientText, false);
-    const words = headline.trim().split(/\s+/).filter(Boolean);
-
+  // ── KINETIC TYPOGRAPHY (8 Modular Presets) ────────────────────────────────
+  if (KINETIC_PRESET_IDS.has(effectiveId)) {
     return (
-      <div style={outerStyle}>
-        <div
-          style={{
-            ...cardSurfaceStyle,
-            transform: `translate(${posX}%, ${posY}%) scale(${userScale}) rotate(${rotation}deg)`,
-            transformOrigin: anchorPoint,
-            opacity,
-            width: `${widthPct}%`,
-            padding: `${20 * unitScale}px`,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems:
-              textAlign === 'left' ? 'flex-start' : textAlign === 'right' ? 'flex-end' : 'center',
-            gap: `${12 * unitScale}px`,
-          }}
-        >
-          {kicker && (
-            <div
-              style={{
-                fontFamily,
-                fontSize: `${Math.max(8, fontSize * 0.28)}px`,
-                fontWeight: 700,
-                letterSpacing: '0.24em',
-                color: accentColor,
-                opacity: evalState.clampedPresence,
-                transform: `translateY(${(1 - evalState.clampedPresence) * 10 * unitScale}px)`,
-              }}
-            >
-              {kicker}
-            </div>
-          )}
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: `${fontSize * 0.22}px`,
-              justifyContent:
-                textAlign === 'left' ? 'flex-start' : textAlign === 'right' ? 'flex-end' : 'center',
-            }}
-          >
-            {words.map((word, idx) => {
-              const p = evalState.getStaggerProgress(idx, words.length);
-              const isAccent = highlightLastWord && idx === words.length - 1;
-              return (
-                <span
-                  key={`${word}-${idx}`}
-                  style={{
-                    ...textStyle,
-                    display: 'inline-block',
-                    opacity: clamp01(p),
-                    transform: `translateY(${(1 - p) * travelDistance}px) scale(${0.82 + p * 0.18})`,
-                    color: isAccent ? accentColor : textColor,
-                    ...(useGradientText
-                      ? {
-                          backgroundImage: gradient,
-                          WebkitBackgroundClip: 'text',
-                          backgroundClip: 'text',
-                          color: 'transparent',
-                        }
-                      : {}),
-                  }}
-                >
-                  {word}
-                </span>
-              );
-            })}
-          </div>
-        </div>
-      </div>
+      <KineticRenderer
+        presetId={effectiveId}
+        params={params}
+        evalState={evalState}
+        localFrame={localFrame}
+        totalFrames={totalFrames}
+        fps={fps}
+        width={width}
+        unitScale={unitScale}
+        outerStyle={outerStyle}
+        widthPct={widthPct}
+        accentColor={accentColor}
+        gradient={gradient}
+        bgColor={bgColor}
+        bgOpacity={bgOpacity}
+        borderColor={borderColor}
+        borderWidth={borderWidth}
+        cornerRadius={cornerRadius}
+        shadowStrength={shadowStrength}
+        backdropBlur={backdropBlur}
+        opacity={opacity}
+      />
     );
   }
 
-  if (effectiveId === 'kinetic-slide-mask') {
-    const lines = [
-      parseString(params.lineOne, ''),
-      parseString(params.lineTwo, ''),
-      parseString(params.lineThree, ''),
-    ].filter((line) => line.trim().length > 0);
-    const showUnderline = parseBoolean(params.showAccentUnderline, true);
-
+  // ── CHAPTER TITLES (6 Modular Presets) ────────────────────────────────────
+  if (CHAPTER_PRESET_IDS.has(effectiveId) || preset.category === 'Chapter Titles') {
     return (
-      <div style={outerStyle}>
-        <div
-          style={{
-            ...cardSurfaceStyle,
-            transform: `translate(${posX}%, ${posY}%) scale(${userScale}) rotate(${rotation}deg)`,
-            transformOrigin: anchorPoint,
-            opacity,
-            width: `${widthPct}%`,
-            padding: `${18 * unitScale}px`,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems:
-              textAlign === 'center' ? 'center' : textAlign === 'right' ? 'flex-end' : 'flex-start',
-          }}
-        >
-          {lines.map((line, idx) => {
-            const p = evalState.getStaggerProgress(idx, lines.length);
-            return (
-              <div key={`${line}-${idx}`} style={{overflow: 'hidden', paddingBottom: `${4 * unitScale}px`}}>
-                <div
-                  style={{
-                    ...textStyle,
-                    transform: `translateY(${(1 - p) * 110}%)`,
-                    opacity: clamp01(p * 1.15),
-                    color: idx === lines.length - 1 ? accentColor : textColor,
-                  }}
-                >
-                  {line}
-                </div>
-              </div>
-            );
-          })}
-          {showUnderline && (
-            <div
-              style={{
-                marginTop: `${10 * unitScale}px`,
-                height: `${5 * unitScale}px`,
-                width: `${clamp01(evalState.enterProgress) * 42}%`,
-                background: gradient,
-                borderRadius: '99px',
-                opacity: evalState.clampedPresence,
-              }}
-            />
-          )}
-        </div>
-      </div>
+      <ChapterRenderer
+        presetId={effectiveId}
+        params={params}
+        evalState={evalState}
+        localFrame={localFrame}
+        totalFrames={totalFrames}
+        fps={fps}
+        width={width}
+        height={height}
+        unitScale={unitScale}
+        mode={mode}
+        assets={assets}
+        resolveAssetUrl={resolveAssetUrl}
+        renderVideo={renderVideo}
+        accentColor={accentColor}
+        gradient={gradient}
+        bgColor={bgColor}
+        bgOpacity={bgOpacity}
+        borderColor={borderColor}
+        borderWidth={borderWidth}
+        cornerRadius={cornerRadius}
+        shadowStrength={shadowStrength}
+        backdropBlur={backdropBlur}
+        opacity={opacity}
+      />
     );
   }
 
-  // ── CHAPTER TITLES ────────────────────────────────────────────────────────
-  if (effectiveId === 'chapter-lower-band') {
-    const chapterIndex = parseString(params.chapterIndex, 'CHAPTER 01');
-    const title = parseString(params.title, 'Chapter Title');
-    const subtitle = parseString(params.subtitle, '');
-    const showRule = parseBoolean(params.showRule, true);
-
+  // ── YOUTUBE MOTION GRAPHICS (20 Modular Presets) ──────────────────────────
+  if (YOUTUBE_PRESET_IDS.has(effectiveId) || preset.category === 'YouTube Motion Graphics') {
     return (
-      <div style={outerStyle}>
-        <div
-          style={{
-            ...cardSurfaceStyle,
-            ...transformStyle,
-            width: `${widthPct}%`,
-            padding: `${22 * unitScale}px ${28 * unitScale}px`,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: `${8 * unitScale}px`,
-          }}
-        >
-          <div style={{display: 'flex', alignItems: 'center', gap: `${12 * unitScale}px`}}>
-            <span
-              style={{
-                padding: `${4 * unitScale}px ${10 * unitScale}px`,
-                borderRadius: `${6 * unitScale}px`,
-                background: gradient,
-                color: '#ffffff',
-                fontFamily,
-                fontSize: `${Math.max(8, fontSize * 0.34)}px`,
-                fontWeight: 700,
-                letterSpacing: '0.16em',
-              }}
-            >
-              {chapterIndex}
-            </span>
-            {showRule && (
-              <div
-                style={{
-                  flex: 1,
-                  height: `${2 * unitScale}px`,
-                  background: `linear-gradient(90deg, ${accentColor} 0%, transparent 100%)`,
-                  transform: `scaleX(${evalState.clampedPresence})`,
-                  transformOrigin: 'left center',
-                }}
-              />
-            )}
-          </div>
-          <div style={{...textStyle}}>{title}</div>
-          {subtitle && (
-            <div
-              style={{
-                ...textStyle,
-                fontSize: `${Math.max(9, fontSize * 0.48)}px`,
-                fontWeight: '400',
-                opacity: 0.78,
-              }}
-            >
-              {subtitle}
-            </div>
-          )}
-        </div>
-      </div>
+      <YouTubeRenderer
+        presetId={effectiveId}
+        params={params}
+        evalState={evalState}
+        localFrame={localFrame}
+        totalFrames={totalFrames}
+        fps={fps}
+        width={width}
+        height={height}
+        unitScale={unitScale}
+        assets={assets}
+        resolveAssetUrl={resolveAssetUrl}
+        opacity={opacity}
+      />
     );
   }
 
-  // Default: chapter-fullscreen-card
-  const chapterIndex = parseString(params.chapterIndex, 'PART 01');
-  const title = parseString(params.title, 'THE FOUNDATION');
-  const subtitle = parseString(params.subtitle, '');
-  const bgMediaUrl = resolveMediaUrl(params.bgMedia);
-
-  return (
-    <div style={{position: 'absolute', inset: 0, overflow: 'hidden', opacity: opacity * evalState.clampedPresence}}>
-      <div
-        style={{
-          position: 'absolute',
-          inset: 0,
-          background: bgMediaUrl ? undefined : gradient,
-        }}
-      >
-        {bgMediaUrl && (
-          <img
-            src={bgMediaUrl}
-            alt=""
-            style={{width: '100%', height: '100%', objectFit: 'cover'}}
-          />
-        )}
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            background: bgMediaUrl ? hexToRgba(bgColor, 0.55) : 'radial-gradient(circle at 50% 45%, rgba(255,255,255,0.08), rgba(15,10,28,0.45))',
-          }}
-        />
-      </div>
-
-      <div style={outerStyle}>
-        <div
-          style={{
-            ...transformStyle,
-            width: '86%',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems:
-              textAlign === 'left' ? 'flex-start' : textAlign === 'right' ? 'flex-end' : 'center',
-            gap: `${16 * unitScale}px`,
-          }}
-        >
-          <div
-            style={{
-              fontFamily,
-              fontSize: `${Math.max(9, fontSize * 0.28)}px`,
-              fontWeight: 700,
-              letterSpacing: '0.32em',
-              color: accentColor,
-            }}
-          >
-            {chapterIndex}
-          </div>
-          <div style={{...textStyle}}>{title}</div>
-          <div
-            style={{
-              height: `${3 * unitScale}px`,
-              width: `${140 * unitScale * evalState.clampedPresence}px`,
-              background: accentColor,
-              borderRadius: '99px',
-            }}
-          />
-          {subtitle && (
-            <div
-              style={{
-                ...textStyle,
-                fontSize: `${Math.max(10, fontSize * 0.36)}px`,
-                fontWeight: '400',
-                opacity: 0.85,
-                maxWidth: '72%',
-              }}
-            >
-              {subtitle}
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
+  return null;
 };

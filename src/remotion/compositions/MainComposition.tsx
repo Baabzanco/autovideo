@@ -1,8 +1,14 @@
 import type {FC, ReactNode} from 'react';
-import {AbsoluteFill, Img, Sequence, Video, useCurrentFrame, useVideoConfig} from 'remotion';
+import {AbsoluteFill, Audio, Freeze, Img, Sequence, Video, useCurrentFrame, useVideoConfig} from 'remotion';
+import {clamp01, parseBoolean, parseNumber} from '../../presets/easing';
 import {PresetRenderer} from '../../presets/PresetRenderer';
 import {getPresetById} from '../../presets/registry';
+import {
+  resolveTransitionNeighbors,
+  type TransitionSourceClip,
+} from '../../presets/transitionUtils';
 import type {MotionPresetDefinition, SerializedUserPreset} from '../../presets/types';
+import type {MotionBrandConfig} from '../../presets/brand';
 import {buildProjectAssetUrl, resolveMediaUrl, type MediaAsset} from '../../types/media';
 import type {MotionDefinition} from '../../types/motion';
 import {
@@ -38,12 +44,27 @@ const PresetSequenceLayer: FC<{
   preset: MotionPresetDefinition;
   clip: MotionClip;
   totalFrames: number;
+  motionBrand?: MotionBrandConfig | null;
   assets: MediaAsset[];
   projectId: string;
   assetBaseUrl: string;
   trackMuted?: boolean;
   renderUnderlay?: () => ReactNode;
-}> = ({preset, clip, totalFrames, assets, projectId, assetBaseUrl, trackMuted = false, renderUnderlay}) => {
+  renderOutgoing?: (localFrame: number) => ReactNode;
+  renderIncoming?: (localFrame: number) => ReactNode;
+}> = ({
+  preset,
+  clip,
+  totalFrames,
+  motionBrand,
+  assets,
+  projectId,
+  assetBaseUrl,
+  trackMuted = false,
+  renderUnderlay,
+  renderOutgoing,
+  renderIncoming,
+}) => {
   const localFrame = useCurrentFrame();
   const {fps, width, height} = useVideoConfig();
 
@@ -65,9 +86,12 @@ const PresetSequenceLayer: FC<{
       width={width}
       height={height}
       mode="stage"
+      motionBrand={motionBrand}
       assets={assets}
       resolveAssetUrl={resolveAssetUrl}
       renderUnderlay={renderUnderlay}
+      renderOutgoing={renderOutgoing ? () => renderOutgoing(localFrame) : undefined}
+      renderIncoming={renderIncoming ? () => renderIncoming(localFrame) : undefined}
       renderVideo={({src, offsetFrames, muted, style, className}) => (
         <Video
           src={src}
@@ -303,6 +327,105 @@ export const MainComposition: FC<MainCompositionProps> = ({
           const needsUnderlay =
             presetDef.id === 'callout-magnifying-lens' ||
             presetDef.sourcePresetId === 'callout-magnifying-lens';
+
+          const isTransition = Boolean(clip.isTransition || presetDef.compatibility.kind === 'transition');
+          const freezeFallback = Boolean(clip.presetParams?.freezeFallback);
+
+          const renderNeighborClip = (
+            neighbor: TransitionSourceClip | null,
+            transitionLocalFrame: number,
+          ): ReactNode => {
+            if (!neighbor) {
+              return (
+                <AbsoluteFill style={{backgroundColor: resolvedSettings.backgroundColor}} />
+              );
+            }
+            const asset = assetMap.get(neighbor.assetId);
+            if (!asset || asset.missing) {
+              return (
+                <AbsoluteFill style={{backgroundColor: resolvedSettings.backgroundColor}} />
+              );
+            }
+            const src = buildProjectAssetUrl(projectId, asset.relativePath, assetBaseUrl);
+            const timelineDur = Math.max(1, neighbor.endFrame - neighbor.startFrame);
+            const absFrame = clip.startFrame + transitionLocalFrame;
+            const relFrame = absFrame - neighbor.startFrame;
+
+            if (neighbor.kind === 'image' && asset.type === 'image') {
+              const clampedFrame = Math.max(0, Math.min(timelineDur - 1, relFrame));
+              const isOut = relFrame < 0 || relFrame >= timelineDur;
+              return isOut ? (
+                <Freeze frame={clampedFrame}>
+                  <AnimatedImage src={src} clip={neighbor} durationInFrames={timelineDur} />
+                </Freeze>
+              ) : (
+                <Sequence from={neighbor.startFrame - clip.startFrame} layout="none">
+                  <AnimatedImage src={src} clip={neighbor} durationInFrames={timelineDur} />
+                </Sequence>
+              );
+            }
+
+            if (neighbor.kind === 'video' && asset.type === 'video') {
+              const safeFps = Math.max(1, resolvedSettings.fps);
+              const maxAssetFrames =
+                typeof asset.durationSeconds === 'number' && asset.durationSeconds > 0
+                  ? Math.max(1, Math.round(asset.durationSeconds * safeFps) - neighbor.offsetFrames)
+                  : timelineDur;
+              const isOut = relFrame < 0 || relFrame >= maxAssetFrames;
+              if (isOut) {
+                if (!freezeFallback) {
+                  return (
+                    <AbsoluteFill style={{backgroundColor: resolvedSettings.backgroundColor}} />
+                  );
+                }
+                const clampedFrame = Math.max(0, Math.min(maxAssetFrames - 1, relFrame));
+                return (
+                  <Freeze frame={clampedFrame}>
+                    <VideoClipLayer
+                      src={src}
+                      clip={neighbor}
+                      durationInFrames={timelineDur}
+                      trackMuted
+                    />
+                  </Freeze>
+                );
+              }
+              return (
+                <Sequence from={neighbor.startFrame - clip.startFrame} layout="none">
+                  <VideoClipLayer
+                    src={src}
+                    clip={neighbor}
+                    durationInFrames={timelineDur}
+                    trackMuted
+                  />
+                </Sequence>
+              );
+            }
+
+            return (
+              <AbsoluteFill style={{backgroundColor: resolvedSettings.backgroundColor}} />
+            );
+          };
+
+          const neighbors = isTransition ? resolveTransitionNeighbors(resolvedTracks, clip) : null;
+
+          const sfxEnabled = parseBoolean(clip.presetParams?.sfxEnabled, false);
+          const sfxMuted = parseBoolean(clip.presetParams?.sfxMuted, false);
+          const sfxAssetId =
+            typeof clip.presetParams?.sfxAssetId === 'string' ? clip.presetParams.sfxAssetId : '';
+          const sfxAsset = sfxAssetId ? assetMap.get(sfxAssetId) : undefined;
+          const sfxDelayFrames = Math.max(
+            0,
+            Math.round(parseNumber(clip.presetParams?.sfxDelaySec, 0.4) * Math.max(1, resolvedSettings.fps)),
+          );
+          const sfxVolume = clamp01(parseNumber(clip.presetParams?.sfxVolume, 0.8));
+          const canPlaySfx =
+            sfxEnabled &&
+            !sfxMuted &&
+            !track.muted &&
+            Boolean(sfxAsset && sfxAsset.type === 'audio' && !sfxAsset.missing) &&
+            sfxDelayFrames < durationInFrames;
+
           return (
             <Sequence
               key={clip.id}
@@ -313,6 +436,7 @@ export const MainComposition: FC<MainCompositionProps> = ({
                 preset={presetDef}
                 clip={clip}
                 totalFrames={clip.endFrame - clip.startFrame}
+                motionBrand={resolvedSettings.motionBrand}
                 assets={assets}
                 projectId={projectId}
                 assetBaseUrl={assetBaseUrl}
@@ -320,7 +444,28 @@ export const MainComposition: FC<MainCompositionProps> = ({
                 renderUnderlay={
                   needsUnderlay ? () => renderBaseMediaLayers(true, clip.startFrame) : undefined
                 }
+                renderOutgoing={
+                  neighbors
+                    ? (lf) => renderNeighborClip(neighbors.outgoingClip, lf)
+                    : undefined
+                }
+                renderIncoming={
+                  neighbors
+                    ? (lf) => renderNeighborClip(neighbors.incomingClip, lf)
+                    : undefined
+                }
               />
+              {canPlaySfx && sfxAsset ? (
+                <Sequence
+                  from={sfxDelayFrames}
+                  durationInFrames={Math.max(1, durationInFrames - sfxDelayFrames)}
+                >
+                  <Audio
+                    src={buildProjectAssetUrl(projectId, sfxAsset.relativePath, assetBaseUrl)}
+                    volume={sfxVolume}
+                  />
+                </Sequence>
+              ) : null}
             </Sequence>
           );
         }),

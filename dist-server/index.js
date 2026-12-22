@@ -1234,10 +1234,53 @@ import fsp5 from "node:fs/promises";
 import path5 from "node:path";
 
 // src/types/projectFile.ts
-import { z as z4 } from "zod";
+import { z as z5 } from "zod";
 
 // src/types/project.ts
+import { z as z4 } from "zod";
+
+// src/presets/brand.ts
 import { z as z3 } from "zod";
+
+// src/presets/types.ts
+var PRESET_EASINGS = [
+  "linear",
+  "easeIn",
+  "easeOut",
+  "easeInOut",
+  "smooth",
+  "easeOutCubic",
+  "easeInOutCubic",
+  "bounce",
+  "overshoot",
+  "spring",
+  "cubicBezier"
+];
+
+// src/presets/brand.ts
+var DEFAULT_MOTION_BRAND = {
+  enabled: false,
+  primaryColor: "#1b1228",
+  secondaryColor: "#a490c2",
+  accentColor: "#6366f1",
+  headingFont: '"Plus Jakarta Sans", Inter, system-ui, sans-serif',
+  bodyFont: "Inter, system-ui, -apple-system, sans-serif",
+  cornerRadius: 14,
+  defaultEasing: "smooth",
+  motionIntensity: 1
+};
+var hexColorRegex = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+var motionBrandSchema = z3.object({
+  enabled: z3.boolean().default(false),
+  primaryColor: z3.string().regex(hexColorRegex, "Invalid primary brand color."),
+  secondaryColor: z3.string().regex(hexColorRegex, "Invalid secondary brand color."),
+  accentColor: z3.string().regex(hexColorRegex, "Invalid accent brand color."),
+  headingFont: z3.string().min(1).max(200),
+  bodyFont: z3.string().min(1).max(200),
+  cornerRadius: z3.number().finite().min(0).max(48),
+  defaultEasing: z3.enum(PRESET_EASINGS),
+  motionIntensity: z3.number().finite().min(0.25).max(2)
+});
 
 // src/utils/timing.ts
 function assertValidFps(fps) {
@@ -1270,23 +1313,24 @@ function isSafeMediaUrl(value) {
   }
   return false;
 }
-var hexColorRegex = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
-var projectSettingsSchema = z3.object({
-  name: z3.string().trim().min(1, "Project name cannot be empty.").max(120, "Project name is too long."),
-  width: z3.number().int("Width must be an integer.").min(1, "Width must be greater than 0.").max(7680, "Width cannot exceed 7680 px."),
-  height: z3.number().int("Height must be an integer.").min(1, "Height must be greater than 0.").max(4320, "Height cannot exceed 4320 px."),
-  fps: z3.union(
-    [z3.literal(24), z3.literal(25), z3.literal(30), z3.literal(50), z3.literal(60)],
+var hexColorRegex2 = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+var projectSettingsSchema = z4.object({
+  name: z4.string().trim().min(1, "Project name cannot be empty.").max(120, "Project name is too long."),
+  width: z4.number().int("Width must be an integer.").min(1, "Width must be greater than 0.").max(7680, "Width cannot exceed 7680 px."),
+  height: z4.number().int("Height must be an integer.").min(1, "Height must be greater than 0.").max(4320, "Height cannot exceed 4320 px."),
+  fps: z4.union(
+    [z4.literal(24), z4.literal(25), z4.literal(30), z4.literal(50), z4.literal(60)],
     { error: "FPS must be one of 24, 25, 30, 50, or 60." }
   ),
-  durationInFrames: z3.number().int("Duration in frames must be an integer.").min(1, "Duration must be at least 1 frame."),
-  durationSeconds: z3.number().finite("Duration must be finite.").positive("Duration must be greater than 0 seconds."),
-  backgroundColor: z3.string().regex(hexColorRegex, "Background color must be a valid hex value (e.g. #0b0e14)."),
-  backgroundImage: z3.string().refine(isSafeMediaUrl, "Background image must be a valid http(s), relative, blob, or image data URL."),
-  outputFormat: z3.enum(OUTPUT_FORMATS),
-  quality: z3.enum(QUALITY_PRESETS),
-  audioSampleRate: z3.union([z3.literal(44100), z3.literal(48e3)]),
-  durationPolicy: z3.enum(DURATION_POLICIES)
+  durationInFrames: z4.number().int("Duration in frames must be an integer.").min(1, "Duration must be at least 1 frame."),
+  durationSeconds: z4.number().finite("Duration must be finite.").positive("Duration must be greater than 0 seconds."),
+  backgroundColor: z4.string().regex(hexColorRegex2, "Background color must be a valid hex value (e.g. #0b0e14)."),
+  backgroundImage: z4.string().refine(isSafeMediaUrl, "Background image must be a valid http(s), relative, blob, or image data URL."),
+  outputFormat: z4.enum(OUTPUT_FORMATS),
+  quality: z4.enum(QUALITY_PRESETS),
+  audioSampleRate: z4.union([z4.literal(44100), z4.literal(48e3)]),
+  durationPolicy: z4.enum(DURATION_POLICIES),
+  motionBrand: motionBrandSchema.optional()
 });
 var DEFAULT_PROJECT_SETTINGS = {
   name: "Untitled Project",
@@ -1300,7 +1344,8 @@ var DEFAULT_PROJECT_SETTINGS = {
   outputFormat: "mp4",
   quality: "high",
   audioSampleRate: 48e3,
-  durationPolicy: "fixed"
+  durationPolicy: "fixed",
+  motionBrand: DEFAULT_MOTION_BRAND
 };
 
 // src/types/timeline.ts
@@ -1394,87 +1439,90 @@ function createDefaultTracks() {
 
 // src/types/projectFile.ts
 var CURRENT_PROJECT_SCHEMA_VERSION = 1;
-var imageMotionParamsSchema = z4.object({
-  intensity: z4.number().finite().optional(),
-  easing: z4.preprocess(() => "linear", z4.enum(MOTION_EASINGS).optional()),
-  startScale: z4.number().finite().optional(),
-  endScale: z4.number().finite().optional(),
-  startX: z4.number().finite().optional(),
-  endX: z4.number().finite().optional(),
-  startY: z4.number().finite().optional(),
-  endY: z4.number().finite().optional()
+var imageMotionParamsSchema = z5.object({
+  intensity: z5.number().finite().optional(),
+  easing: z5.preprocess(() => "linear", z5.enum(MOTION_EASINGS).optional()),
+  startScale: z5.number().finite().optional(),
+  endScale: z5.number().finite().optional(),
+  startX: z5.number().finite().optional(),
+  endX: z5.number().finite().optional(),
+  startY: z5.number().finite().optional(),
+  endY: z5.number().finite().optional()
 });
-var point2DSchema = z4.object({
-  x: z4.number().finite(),
-  y: z4.number().finite()
+var point2DSchema = z5.object({
+  x: z5.number().finite(),
+  y: z5.number().finite()
 });
-var baseClipSchema = z4.object({
-  id: z4.string().min(1),
-  trackId: z4.string().min(1),
-  startFrame: z4.number().int().min(0),
-  endFrame: z4.number().int().min(1)
+var baseClipSchema = z5.object({
+  id: z5.string().min(1),
+  trackId: z5.string().min(1),
+  startFrame: z5.number().int().min(0),
+  endFrame: z5.number().int().min(1)
 });
 var imageClipSchema = baseClipSchema.extend({
-  kind: z4.literal("image"),
-  assetId: z4.string().min(1),
-  fitMode: z4.enum(IMAGE_FIT_MODES),
-  motionType: z4.enum(IMAGE_MOTION_TYPES),
+  kind: z5.literal("image"),
+  assetId: z5.string().min(1),
+  fitMode: z5.enum(IMAGE_FIT_MODES),
+  motionType: z5.enum(IMAGE_MOTION_TYPES),
   motionParams: imageMotionParamsSchema,
   position: point2DSchema,
-  scale: z4.number().finite().positive()
+  scale: z5.number().finite().positive()
 });
 var videoClipSchema = baseClipSchema.extend({
-  kind: z4.literal("video"),
-  assetId: z4.string().min(1),
-  fitMode: z4.enum(IMAGE_FIT_MODES),
+  kind: z5.literal("video"),
+  assetId: z5.string().min(1),
+  fitMode: z5.enum(IMAGE_FIT_MODES),
   position: point2DSchema,
-  scale: z4.number().finite().positive(),
-  volume: z4.number().finite().min(0).max(2),
-  muted: z4.boolean(),
-  fadeInFrames: z4.number().int().min(0),
-  fadeOutFrames: z4.number().int().min(0),
-  offsetFrames: z4.number().int().min(0)
+  scale: z5.number().finite().positive(),
+  volume: z5.number().finite().min(0).max(2),
+  muted: z5.boolean(),
+  fadeInFrames: z5.number().int().min(0),
+  fadeOutFrames: z5.number().int().min(0),
+  offsetFrames: z5.number().int().min(0)
 });
-var motionPropValueSchema = z4.union([z4.string(), z4.number().finite(), z4.boolean()]);
-var transitionMetadataSchema = z4.object({
-  durationInFrames: z4.number().int().min(1),
-  alignment: z4.enum(["center", "start", "end"]),
-  targetTrackId: z4.string().min(1).optional(),
-  boundaryFrame: z4.number().int().min(0).optional()
+var motionPropValueSchema = z5.union([z5.string(), z5.number().finite(), z5.boolean()]);
+var transitionMetadataSchema = z5.object({
+  durationInFrames: z5.number().int().min(1),
+  alignment: z5.enum(["center", "start", "end"]),
+  targetTrackId: z5.string().min(1).optional(),
+  boundaryFrame: z5.number().int().min(0).optional()
 });
 var motionClipSchema = baseClipSchema.extend({
-  kind: z4.literal("motion"),
-  motionId: z4.string().min(1),
-  props: z4.record(z4.string(), motionPropValueSchema),
+  kind: z5.literal("motion"),
+  motionId: z5.string().min(1),
+  props: z5.record(z5.string(), motionPropValueSchema),
   position: point2DSchema.optional(),
-  scale: z4.number().finite().positive().optional(),
-  presetId: z4.string().min(1).optional(),
-  presetSchemaVersion: z4.number().int().min(1).optional(),
-  presetParams: z4.record(z4.string(), z4.unknown()).optional(),
-  isTransition: z4.boolean().optional(),
+  scale: z5.number().finite().positive().optional(),
+  presetId: z5.string().min(1).optional(),
+  presetSchemaVersion: z5.number().int().min(1).optional(),
+  presetParams: z5.record(z5.string(), z5.unknown()).optional(),
+  isTransition: z5.boolean().optional(),
   transition: transitionMetadataSchema.optional()
 });
-var serializedUserPresetSchema = z4.object({
-  id: z4.string().min(1),
-  name: z4.string().min(1),
-  category: z4.string().min(1),
-  description: z4.string().default(""),
-  sourcePresetId: z4.string().min(1),
-  schemaVersion: z4.number().int().min(1).default(1),
-  defaultDurationInFrames: z4.number().int().min(1),
-  defaultValues: z4.record(z4.string(), z4.unknown()),
-  createdAt: z4.string().min(1)
+var serializedUserPresetSchema = z5.object({
+  id: z5.string().min(1),
+  name: z5.string().min(1),
+  category: z5.string().min(1),
+  subcategory: z5.string().optional(),
+  tags: z5.array(z5.string()).optional(),
+  description: z5.string().default(""),
+  sourcePresetId: z5.string().min(1),
+  schemaVersion: z5.number().int().min(1).default(1),
+  defaultDurationInFrames: z5.number().int().min(1),
+  defaultValues: z5.record(z5.string(), z5.unknown()),
+  thumbnailDataUrl: z5.string().optional(),
+  createdAt: z5.string().min(1)
 });
 var audioClipSchema = baseClipSchema.extend({
-  kind: z4.literal("audio"),
-  assetId: z4.string().min(1),
-  volume: z4.number().finite().min(0).max(2),
-  fadeInFrames: z4.number().int().min(0),
-  fadeOutFrames: z4.number().int().min(0),
-  offsetFrames: z4.number().int().min(0),
-  muted: z4.boolean()
+  kind: z5.literal("audio"),
+  assetId: z5.string().min(1),
+  volume: z5.number().finite().min(0).max(2),
+  fadeInFrames: z5.number().int().min(0),
+  fadeOutFrames: z5.number().int().min(0),
+  offsetFrames: z5.number().int().min(0),
+  muted: z5.boolean()
 });
-var timelineClipSchema = z4.discriminatedUnion("kind", [
+var timelineClipSchema = z5.discriminatedUnion("kind", [
   imageClipSchema,
   videoClipSchema,
   motionClipSchema,
@@ -1482,41 +1530,41 @@ var timelineClipSchema = z4.discriminatedUnion("kind", [
 ]).refine((clip) => clip.endFrame > clip.startFrame, {
   message: "Clip endFrame must be strictly greater than startFrame."
 });
-var timelineTrackSchema = z4.object({
-  id: z4.string().min(1),
-  type: z4.enum(TRACK_TYPES),
-  name: z4.string().min(1),
-  locked: z4.boolean(),
-  muted: z4.boolean(),
-  visible: z4.boolean(),
-  clips: z4.array(timelineClipSchema)
+var timelineTrackSchema = z5.object({
+  id: z5.string().min(1),
+  type: z5.enum(TRACK_TYPES),
+  name: z5.string().min(1),
+  locked: z5.boolean(),
+  muted: z5.boolean(),
+  visible: z5.boolean(),
+  clips: z5.array(timelineClipSchema)
 });
-var timelineStateSchema = z4.object({
-  currentFrame: z4.number().int().min(0).default(0),
-  zoomPercent: z4.number().finite().min(25).max(400).default(100),
-  snapToFrames: z4.boolean().default(true),
-  smartMotionEnabled: z4.boolean().default(true),
-  selectedClipIds: z4.array(z4.string()).default([])
+var timelineStateSchema = z5.object({
+  currentFrame: z5.number().int().min(0).default(0),
+  zoomPercent: z5.number().finite().min(25).max(400).default(100),
+  snapToFrames: z5.boolean().default(true),
+  smartMotionEnabled: z5.boolean().default(true),
+  selectedClipIds: z5.array(z5.string()).default([])
 });
-var motionReferenceSchema = z4.object({
-  id: z4.string().min(1),
-  name: z4.string().min(1),
-  isBuiltIn: z4.boolean().default(false),
-  componentPath: z4.string().min(1),
-  hasAudio: z4.boolean().optional(),
-  assets: z4.array(z4.string()).optional()
+var motionReferenceSchema = z5.object({
+  id: z5.string().min(1),
+  name: z5.string().min(1),
+  isBuiltIn: z5.boolean().default(false),
+  componentPath: z5.string().min(1),
+  hasAudio: z5.boolean().optional(),
+  assets: z5.array(z5.string()).optional()
 });
-var projectIdSchema = z4.string().trim().regex(/^[a-zA-Z0-9_-]{1,64}$/, "Project ID must use 1-64 alphanumeric, dash, or underscore characters.");
-var projectFileSchema = z4.object({
-  schemaVersion: z4.literal(CURRENT_PROJECT_SCHEMA_VERSION),
+var projectIdSchema = z5.string().trim().regex(/^[a-zA-Z0-9_-]{1,64}$/, "Project ID must use 1-64 alphanumeric, dash, or underscore characters.");
+var projectFileSchema = z5.object({
+  schemaVersion: z5.literal(CURRENT_PROJECT_SCHEMA_VERSION),
   projectId: projectIdSchema,
-  createdAt: z4.string().min(1),
-  updatedAt: z4.string().min(1),
+  createdAt: z5.string().min(1),
+  updatedAt: z5.string().min(1),
   settings: projectSettingsSchema,
-  assets: z4.array(mediaAssetSchema),
-  tracks: z4.array(timelineTrackSchema),
-  motionsUsed: z4.array(motionReferenceSchema).default([]),
-  userPresets: z4.array(serializedUserPresetSchema).optional(),
+  assets: z5.array(mediaAssetSchema),
+  tracks: z5.array(timelineTrackSchema),
+  motionsUsed: z5.array(motionReferenceSchema).default([]),
+  userPresets: z5.array(serializedUserPresetSchema).optional(),
   timelineState: timelineStateSchema
 });
 function parseProjectFile(raw) {

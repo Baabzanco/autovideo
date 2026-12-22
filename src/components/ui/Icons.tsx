@@ -418,3 +418,35 @@ export function IconMoon(props: IconProps) {
     </SvgBase>
   );
 }
+
+export function IconClose(props: IconProps) {
+  return <IconX {...props} />;
+}
+
+export function IconDownload(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M8 2.5V10.25M5 7.5L8 10.5L11 7.5" />
+      <path d="M2.5 11V12.5C2.5 13.05 2.95 13.5 3.5 13.5H12.5C13.05 13.5 13.5 13.05 13.5 12.5V11" />
+    </SvgBase>
+  );
+}
+
+export function IconMaximize(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M9.5 2.5H13.5V6.5M13.5 2.5L9 7" />
+      <path d="M6.5 13.5H2.5V9.5M2.5 13.5L7 9" />
+    </SvgBase>
+  );
+}
+
+export function IconLink(props: IconProps) {
+  return (
+    <SvgBase {...props}>
+      <path d="M6.5 9.5L9.5 6.5" />
+      <path d="M5.25 10.75L4 12A2.12 2.12 0 0 1 1 9L2.25 7.75M10.75 5.25L12 4A2.12 2.12 0 0 1 15 7L13.75 8.25" />
+    </SvgBase>
+  );
+}
+

@@ -89,11 +89,14 @@ export const serializedUserPresetSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   category: z.string().min(1),
+  subcategory: z.string().optional(),
+  tags: z.array(z.string()).optional(),
   description: z.string().default(''),
   sourcePresetId: z.string().min(1),
   schemaVersion: z.number().int().min(1).default(1),
   defaultDurationInFrames: z.number().int().min(1),
   defaultValues: z.record(z.string(), z.unknown()),
+  thumbnailDataUrl: z.string().optional(),
   createdAt: z.string().min(1),
 });
 

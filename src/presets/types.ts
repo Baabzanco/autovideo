@@ -5,9 +5,26 @@ export const PRESET_CATEGORIES = [
   'Kinetic Typography',
   'Custom Transitions',
   'Chapter Titles',
+  'YouTube Motion Graphics',
 ] as const;
 
 export type PresetCategory = (typeof PRESET_CATEGORIES)[number];
+
+export const YOUTUBE_SUBCATEGORIES = [
+  'Subscribe',
+  'Likes & Reactions',
+  'Notifications',
+  'Engagement',
+  'Comments',
+  'Social Media',
+  'Lower Thirds',
+  'Milestones',
+  'Video Recommendations',
+  'End Screens',
+  'Sponsorships',
+] as const;
+
+export type YouTubeSubcategory = (typeof YOUTUBE_SUBCATEGORIES)[number];
 
 export const PRESET_SECTIONS = [
   'content',
@@ -20,11 +37,33 @@ export const PRESET_SECTIONS = [
 export type PresetSection = (typeof PRESET_SECTIONS)[number];
 
 export const PRESET_SECTION_LABELS: Record<PresetSection, string> = {
+  content: 'Content & Media',
+  transform: 'Transform & Layout',
+  appearance: 'Appearance & Effects',
+  typography: 'Typography',
+  animation: 'Animation & Interaction',
+};
+
+export const INSPECTOR_DISPLAY_SECTIONS = [
+  'content',
+  'layout',
+  'transform',
+  'appearance',
+  'typography',
+  'animation',
+  'advanced',
+] as const;
+
+export type InspectorDisplaySection = (typeof INSPECTOR_DISPLAY_SECTIONS)[number];
+
+export const INSPECTOR_DISPLAY_SECTION_LABELS: Record<InspectorDisplaySection, string> = {
   content: 'Content',
+  layout: 'Layout',
   transform: 'Transform',
   appearance: 'Appearance',
   typography: 'Typography',
   animation: 'Animation',
+  advanced: 'Advanced',
 };
 
 export const PRESET_EASINGS = [
@@ -32,6 +71,7 @@ export const PRESET_EASINGS = [
   'easeIn',
   'easeOut',
   'easeInOut',
+  'smooth',
   'easeOutCubic',
   'easeInOutCubic',
   'bounce',
@@ -45,6 +85,7 @@ export type PresetEasing = (typeof PRESET_EASINGS)[number];
 export type PresetDirection = 'left' | 'right' | 'up' | 'down' | 'center' | 'scale';
 export type PresetLoopMode = 'none' | 'loop' | 'pingpong';
 export type TransitionAlignment = 'center' | 'start' | 'end';
+export type DurationBehavior = 'preserve-phases' | 'stretch';
 
 export type PresetControlType =
   | 'text'
@@ -64,10 +105,19 @@ export interface PresetSelectOption {
   value: string;
 }
 
+export interface PresetShowWhenCondition {
+  key: string;
+  equals?: string | number | boolean;
+  notEquals?: string | number | boolean;
+  greaterThan?: number;
+}
+
 export interface PresetParameterField {
   key: string;
   label: string;
   section: PresetSection;
+  displaySection?: InspectorDisplaySection;
+  groupLabel?: string;
   type: PresetControlType;
   description?: string;
   min?: number;
@@ -76,18 +126,28 @@ export interface PresetParameterField {
   unit?: string;
   options?: PresetSelectOption[];
   placeholder?: string;
-  mediaAccept?: 'image' | 'video' | 'any';
-  showWhen?: {
-    key: string;
-    equals?: string | number | boolean;
-    notEquals?: string | number | boolean;
-  };
+  mediaAccept?: 'image' | 'video' | 'audio' | 'any';
+  brandKey?:
+    | 'accentColor'
+    | 'primaryColor'
+    | 'secondaryColor'
+    | 'headingFont'
+    | 'bodyFont'
+    | 'defaultEasing'
+    | 'motionIntensity'
+    | 'bgColor'
+    | 'borderColor'
+    | 'fontFamily'
+    | 'cornerRadius'
+    | 'easing'
+    | 'travelDistance';
+  showWhen?: PresetShowWhenCondition | PresetShowWhenCondition[];
 }
 
 export interface PresetMediaSlot {
   key: string;
   label: string;
-  accept: 'image' | 'video' | 'any';
+  accept: 'image' | 'video' | 'audio' | 'any';
   required?: boolean;
   description?: string;
 }
@@ -113,12 +173,20 @@ export interface TargetKeyframe {
   y: number;
 }
 
+export interface WordTimingEntry {
+  index: number;
+  startSec: number;
+  durationSec: number;
+}
+
 export type PresetParamValue =
   | string
   | number
   | boolean
   | CubicBezierTuple
   | TargetKeyframe[]
+  | WordTimingEntry[]
+  | Record<string, boolean>
   | null
   | undefined;
 
@@ -151,6 +219,8 @@ export interface MotionPresetDefinition {
   id: string;
   name: string;
   category: PresetCategory;
+  subcategory?: YouTubeSubcategory | string;
+  tags?: string[];
   description: string;
   schemaVersion: number;
   defaultDurationInFrames: number;
@@ -168,17 +238,21 @@ export interface MotionPresetDefinition {
   isUserPreset?: boolean;
   sourcePresetId?: string;
   createdAt?: string;
+  thumbnailDataUrl?: string;
 }
 
 export interface SerializedUserPreset {
   id: string;
   name: string;
   category: PresetCategory;
+  subcategory?: string;
+  tags?: string[];
   description: string;
   sourcePresetId: string;
   schemaVersion: number;
   defaultDurationInFrames: number;
   defaultValues: PresetParams;
+  thumbnailDataUrl?: string;
   createdAt: string;
 }
 
@@ -225,11 +299,12 @@ export const DEFAULT_EASING_OPTIONS: PresetSelectOption[] = [
   {label: 'Ease In', value: 'easeIn'},
   {label: 'Ease Out', value: 'easeOut'},
   {label: 'Ease In Out', value: 'easeInOut'},
+  {label: 'Smooth', value: 'smooth'},
   {label: 'Ease Out Cubic', value: 'easeOutCubic'},
   {label: 'Ease In Out Cubic', value: 'easeInOutCubic'},
+  {label: 'Spring', value: 'spring'},
   {label: 'Bounce', value: 'bounce'},
   {label: 'Overshoot', value: 'overshoot'},
-  {label: 'Spring', value: 'spring'},
   {label: 'Custom Cubic Bézier', value: 'cubicBezier'},
 ];
 

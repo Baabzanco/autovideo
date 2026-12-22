@@ -146,6 +146,8 @@ export function applyPresetEasing(
       return 1 - (1 - x) * (1 - x);
     case 'easeInOut':
       return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+    case 'smooth':
+      return cubicBezier(x, [0.22, 1, 0.36, 1]);
     case 'easeOutCubic':
       return 1 - Math.pow(1 - x, 3);
     case 'easeInOutCubic':
@@ -180,6 +182,13 @@ export function getDirectionVector(direction: PresetDirection): {x: number; y: n
   }
 }
 
+export function seededNoise1D(seed: number): number {
+  const s = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+export type AnimationLifecycleMode = 'complete' | 'intro-only' | 'hold-only' | 'outro-only';
+
 /**
  * Pure deterministic phase evaluation driven exclusively by integer/float timeline frame and fps.
  * Produces identical values during forward playback, reverse playback, scrubbing, seeking, and export.
@@ -194,17 +203,26 @@ export function evaluateStandardPresetAnimation(context: {
   const safeTotalFrames = Math.max(1, context.totalFrames || 1);
   const rawFrame = clamp(context.localFrame, 0, safeTotalFrames);
 
+  const speed = clamp(parseNumber(context.params.animationSpeed, 1), 0.25, 4);
   const delaySec = Math.max(0, parseNumber(context.params.delay, 0));
-  const enterSec = Math.max(0.05, parseNumber(context.params.entranceDuration, 0.6));
-  const holdSec = Math.max(0, parseNumber(context.params.holdDuration, 1.4));
-  const exitSec = Math.max(0, parseNumber(context.params.exitDuration, 0.5));
-  const staggerSec = Math.max(0, parseNumber(context.params.stagger, 0.08));
+  const enterSecRaw = Math.max(0.05, parseNumber(context.params.entranceDuration, 0.6) / speed);
+  const holdSecRaw = Math.max(0, parseNumber(context.params.holdDuration, 1.4));
+  const exitSecRaw = Math.max(0, parseNumber(context.params.exitDuration, 0.5) / speed);
+  const staggerSec = Math.max(0, parseNumber(context.params.stagger, 0.08) / speed);
   const loopMode = parseString(context.params.loopMode, 'none') as PresetLoopMode;
   const reverse = parseBoolean(context.params.reverse, false);
   const direction = parseString(context.params.direction, 'up') as PresetDirection;
   const easing = parseString(context.params.easing, 'easeOutCubic') as PresetEasing;
   const bezier = parseBezier(context.params.bezierCurve, [0.22, 1, 0.36, 1]);
   const overshoot = clamp(parseNumber(context.params.overshoot, 0.25), 0, 1);
+  const durationBehavior = parseString(context.params.durationBehavior, 'preserve-phases');
+  const lifecycleMode = parseString(
+    context.params.lifecycleMode,
+    'complete',
+  ) as AnimationLifecycleMode;
+
+  const enterSec = lifecycleMode === 'hold-only' || lifecycleMode === 'outro-only' ? 0 : enterSecRaw;
+  const exitSec = lifecycleMode === 'intro-only' || lifecycleMode === 'hold-only' ? 0 : exitSecRaw;
 
   const totalSec = safeTotalFrames / fps;
   let elapsedSec = rawFrame / fps;
@@ -220,7 +238,7 @@ export function evaluateStandardPresetAnimation(context: {
   let timelineProgress = delayAdjusted <= 0 ? 0 : clamp01(delayAdjusted / activeSpan);
 
   if (delayAdjusted > 0) {
-    const cycleSec = Math.max(0.25, enterSec + holdSec + exitSec);
+    const cycleSec = Math.max(0.25, enterSec + holdSecRaw + exitSec);
     if (loopMode === 'loop') {
       effectiveSec = delayAdjusted % cycleSec;
       timelineProgress = clamp01(effectiveSec / cycleSec);
@@ -232,13 +250,19 @@ export function evaluateStandardPresetAnimation(context: {
     }
   }
 
-  // Scale phase durations proportionally if total duration is shorter than sum
-  const desiredPhaseSum = enterSec + holdSec + exitSec;
-  const availableDuration = loopMode === 'none' ? activeSpan : Math.max(0.25, desiredPhaseSum);
+  // Duration scaling policy:
+  // - 'preserve-phases': keep entrance/exit intact and expand hold (scale down only if clip is shorter)
+  // - 'stretch': stretch entrance/hold/exit proportionally to fill activeSpan
+  const desiredPhaseSum = enterSec + exitSec;
+  const referenceSum = Math.max(0.25, enterSec + holdSecRaw + exitSec);
+  const availableDuration = loopMode === 'none' ? activeSpan : referenceSum;
+
   const scaleFactor =
-    desiredPhaseSum > availableDuration && desiredPhaseSum > 0
-      ? availableDuration / desiredPhaseSum
-      : 1;
+    durationBehavior === 'stretch' && loopMode === 'none'
+      ? availableDuration / referenceSum
+      : desiredPhaseSum > availableDuration && desiredPhaseSum > 0
+        ? availableDuration / desiredPhaseSum
+        : 1;
 
   const effEnter = enterSec * scaleFactor;
   const effExit = exitSec * scaleFactor;
@@ -252,21 +276,30 @@ export function evaluateStandardPresetAnimation(context: {
     phase = 'delay';
     enterRaw = 0;
     exitRaw = 0;
-  } else if (effectiveSec < effEnter) {
+  } else if (lifecycleMode === 'hold-only') {
+    phase = 'hold';
+    enterRaw = 1;
+    exitRaw = 0;
+  } else if (effEnter > 0 && effectiveSec < effEnter) {
     phase = 'entrance';
-    enterRaw = effEnter > 0 ? clamp01(effectiveSec / effEnter) : 1;
+    enterRaw = clamp01(effectiveSec / effEnter);
     exitRaw = 0;
   } else if (effExit > 0 && effectiveSec >= exitStart) {
     phase = effectiveSec >= availableDuration ? 'complete' : 'exit';
     enterRaw = 1;
-    exitRaw = effExit > 0 ? clamp01((effectiveSec - exitStart) / effExit) : 1;
+    exitRaw = clamp01((effectiveSec - exitStart) / effExit);
   } else {
     phase = 'hold';
     enterRaw = 1;
     exitRaw = 0;
   }
 
-  const enterProgress = applyPresetEasing(enterRaw, easing, {bezier, overshoot});
+  const enterProgress =
+    effEnter === 0
+      ? delayAdjusted < 0
+        ? 0
+        : 1
+      : applyPresetEasing(enterRaw, easing, {bezier, overshoot});
   const exitProgress =
     effExit > 0 ? applyPresetEasing(exitRaw, 'easeInOutCubic', {bezier, overshoot: 0}) : 0;
 
@@ -281,6 +314,7 @@ export function evaluateStandardPresetAnimation(context: {
 
   const getStaggerProgress = (index: number, totalItems: number): number => {
     if (delayAdjusted < 0) return 0;
+    if (effEnter === 0) return 1 - exitProgress;
     const count = Math.max(1, totalItems);
     const maxStaggerWindow = Math.min(effEnter * 0.65, staggerSec * Math.max(0, count - 1));
     const perItemDelay = count > 1 ? (maxStaggerWindow * index) / (count - 1) : 0;
@@ -303,3 +337,145 @@ export function evaluateStandardPresetAnimation(context: {
     getStaggerProgress,
   };
 }
+
+export function evaluateStyleMotion(
+  evalState: PresetAnimationEvaluation,
+  options: {
+    entryStyle: string;
+    exitStyle: string;
+    direction: string;
+    travelDistancePx: number;
+    blurStrengthPx?: number;
+  },
+): {
+  opacity: number;
+  translateX: number;
+  translateY: number;
+  scale: number;
+  blurPx: number;
+  clipPath?: string;
+} {
+  const enter = clamp01(evalState.enterProgress);
+  const exit = clamp01(evalState.exitProgress);
+  const dirVec = getDirectionVector(options.direction as PresetDirection);
+  const fallbackVec = dirVec.x === 0 && dirVec.y === 0 ? {x: 0, y: 1} : dirVec;
+
+  let tx = 0;
+  let ty = 0;
+  let scale = 1;
+  let opacity = 1;
+  let blurPx = 0;
+  let clipPath: string | undefined;
+
+  if (evalState.phase === 'delay') {
+    return {opacity: 0, translateX: 0, translateY: 0, scale: 0.9, blurPx: 0};
+  }
+
+  // Entry contribution
+  switch (options.entryStyle) {
+    case 'fade':
+      opacity *= enter;
+      break;
+    case 'slide':
+      opacity *= clamp01(enter * 1.6);
+      tx += fallbackVec.x * (1 - enter) * options.travelDistancePx;
+      ty += fallbackVec.y * (1 - enter) * options.travelDistancePx;
+      break;
+    case 'scale':
+      opacity *= clamp01(enter * 1.5);
+      scale *= 0.65 + 0.35 * enter;
+      break;
+    case 'spring':
+    case 'elastic': {
+      const springVal = easeSpring(enter, options.entryStyle === 'elastic' ? 0.55 : 0.35);
+      opacity *= clamp01(enter * 2);
+      scale *= 0.68 + 0.32 * springVal;
+      tx += fallbackVec.x * (1 - springVal) * options.travelDistancePx * 0.45;
+      ty += fallbackVec.y * (1 - springVal) * options.travelDistancePx * 0.45;
+      break;
+    }
+    case 'bounce': {
+      const bVal = easeBounceOut(enter);
+      opacity *= clamp01(enter * 2.2);
+      scale *= 0.62 + 0.38 * bVal;
+      break;
+    }
+    case 'pop':
+    case 'overshoot': {
+      const oVal = easeOvershoot(enter, options.entryStyle === 'pop' ? 2.1 : 1.7);
+      opacity *= clamp01(enter * 2);
+      scale *= 0.72 + 0.28 * oVal;
+      break;
+    }
+    case 'blur':
+      opacity *= enter;
+      blurPx += (1 - enter) * (options.blurStrengthPx ?? 12);
+      scale *= 0.94 + 0.06 * enter;
+      break;
+    case 'mask': {
+      const p = enter * 100;
+      clipPath =
+        options.direction === 'left'
+          ? `inset(0 ${100 - p}% 0 0)`
+          : options.direction === 'right'
+            ? `inset(0 0 0 ${100 - p}%)`
+            : options.direction === 'down'
+              ? `inset(0 0 ${100 - p}% 0)`
+              : `inset(${100 - p}% 0 0 0)`;
+      break;
+    }
+    case 'stagger':
+    default:
+      opacity *= clamp01(enter * 1.4);
+      tx += evalState.offsetX * options.travelDistancePx;
+      ty += evalState.offsetY * options.travelDistancePx;
+      break;
+  }
+
+  // Exit contribution
+  if (exit > 0) {
+    switch (options.exitStyle) {
+      case 'fade':
+        opacity *= 1 - exit;
+        break;
+      case 'slide':
+        opacity *= clamp01(1 - exit * 1.3);
+        tx -= fallbackVec.x * exit * options.travelDistancePx * 0.9;
+        ty -= fallbackVec.y * exit * options.travelDistancePx * 0.9;
+        break;
+      case 'scale':
+      case 'pop':
+        opacity *= clamp01(1 - exit * 1.25);
+        scale *= 1 - 0.32 * exit;
+        break;
+      case 'blur':
+        opacity *= 1 - exit;
+        blurPx += exit * (options.blurStrengthPx ?? 12);
+        scale *= 1 + 0.05 * exit;
+        break;
+      case 'mask': {
+        const cut = exit * 100;
+        clipPath = `inset(0 ${cut}% 0 0)`;
+        opacity *= 1 - exit * 0.25;
+        break;
+      }
+      case 'none':
+        break;
+      default:
+        opacity *= 1 - exit;
+        tx += fallbackVec.x * exit * options.travelDistancePx * -0.5;
+        ty += fallbackVec.y * exit * options.travelDistancePx * -0.5;
+        break;
+    }
+  }
+
+  return {
+    opacity: clamp01(opacity),
+    translateX: tx,
+    translateY: ty,
+    scale: Math.max(0.05, scale),
+    blurPx: Math.max(0, blurPx),
+    clipPath,
+  };
+}
+

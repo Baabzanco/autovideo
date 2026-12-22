@@ -1,5 +1,11 @@
 import {useEffect, useState} from 'react';
 import {Button, NumberInput, Select, Toggle} from '../../components/ui';
+import {DEFAULT_MOTION_BRAND} from '../../presets/brand';
+import {
+  DEFAULT_EASING_OPTIONS,
+  DEFAULT_FONT_FAMILY_OPTIONS,
+  type PresetEasing,
+} from '../../presets/types';
 import {useProjectStore} from '../../store/projectStore';
 import {
   AUDIO_SAMPLE_RATES,
@@ -57,8 +63,10 @@ export function ProjectSettingsPanel() {
   const validationError = useProjectStore((state) => state.validationError);
   const updateSettings = useProjectStore((state) => state.updateSettings);
   const applyResolutionPreset = useProjectStore((state) => state.applyResolutionPreset);
+  const updateMotionBrand = useProjectStore((state) => state.updateMotionBrand);
   const clearValidationError = useProjectStore((state) => state.clearValidationError);
   const resetSettings = useProjectStore((state) => state.resetSettings);
+  const brand = settings.motionBrand ?? DEFAULT_MOTION_BRAND;
 
   const effectiveDurationInFrames = computeCompositionDurationInFrames(settings, tracks);
 
@@ -413,6 +421,114 @@ export function ProjectSettingsPanel() {
           onChange={(event) =>
             updateSettings({audioSampleRate: Number(event.target.value) as AudioSampleRate})
           }
+        />
+      </div>
+
+      {/* Motion Brand Kit */}
+      <div
+        data-testid="project-motion-brand-panel"
+        className="border-t border-[var(--studio-border-subtle)] pt-3 flex flex-col gap-2.5"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-semibold text-[var(--studio-text-secondary)]">
+            Motion Brand Kit
+          </span>
+          <Toggle
+            id="project-brand-enabled"
+            label="Sync Presets"
+            checked={brand.enabled}
+            onChange={(checked) => updateMotionBrand({enabled: checked})}
+          />
+        </div>
+
+        <p className="text-[10px] text-[var(--studio-text-muted)] leading-snug">
+          Applies shared colors, fonts, radius, easing, and motion intensity to linked presets while preserving local overrides.
+        </p>
+
+        <div className="grid grid-cols-3 gap-2">
+          <label className="flex flex-col gap-1 text-[10px] text-[var(--studio-text-secondary)]">
+            <span>Primary</span>
+            <input
+              type="color"
+              aria-label="Brand primary color"
+              value={brand.primaryColor}
+              onChange={(e) => updateMotionBrand({primaryColor: e.target.value})}
+              className="w-full h-7 rounded border border-[var(--studio-border-default)] bg-transparent cursor-pointer p-0.5"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-[10px] text-[var(--studio-text-secondary)]">
+            <span>Secondary</span>
+            <input
+              type="color"
+              aria-label="Brand secondary color"
+              value={brand.secondaryColor}
+              onChange={(e) => updateMotionBrand({secondaryColor: e.target.value})}
+              className="w-full h-7 rounded border border-[var(--studio-border-default)] bg-transparent cursor-pointer p-0.5"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-[10px] text-[var(--studio-text-secondary)]">
+            <span>Accent</span>
+            <input
+              type="color"
+              aria-label="Brand accent color"
+              value={brand.accentColor}
+              onChange={(e) => updateMotionBrand({accentColor: e.target.value})}
+              className="w-full h-7 rounded border border-[var(--studio-border-default)] bg-transparent cursor-pointer p-0.5"
+            />
+          </label>
+        </div>
+
+        <Select
+          id="brand-heading-font"
+          label="Heading Font"
+          options={DEFAULT_FONT_FAMILY_OPTIONS.map((o) => ({value: o.value, label: o.label}))}
+          value={brand.headingFont}
+          onChange={(e) => updateMotionBrand({headingFont: e.target.value})}
+        />
+
+        <Select
+          id="brand-body-font"
+          label="Body / Subhead Font"
+          options={DEFAULT_FONT_FAMILY_OPTIONS.map((o) => ({value: o.value, label: o.label}))}
+          value={brand.bodyFont}
+          onChange={(e) => updateMotionBrand({bodyFont: e.target.value})}
+        />
+
+        <div className="grid grid-cols-2 gap-2">
+          <NumberInput
+            id="brand-corner-radius"
+            label="Corner Radius"
+            unit="px"
+            min={0}
+            max={48}
+            step={1}
+            value={String(brand.cornerRadius)}
+            onChange={(e) => {
+              const n = Number(e.target.value);
+              if (Number.isFinite(n)) updateMotionBrand({cornerRadius: Math.max(0, Math.min(48, n))});
+            }}
+          />
+          <NumberInput
+            id="brand-motion-intensity"
+            label="Motion Scale"
+            unit="×"
+            min={0.25}
+            max={2}
+            step={0.05}
+            value={String(brand.motionIntensity)}
+            onChange={(e) => {
+              const n = Number(e.target.value);
+              if (Number.isFinite(n)) updateMotionBrand({motionIntensity: Math.max(0.25, Math.min(2, n))});
+            }}
+          />
+        </div>
+
+        <Select
+          id="brand-default-easing"
+          label="Default Easing"
+          options={DEFAULT_EASING_OPTIONS.map((o) => ({value: o.value, label: o.label}))}
+          value={brand.defaultEasing}
+          onChange={(e) => updateMotionBrand({defaultEasing: e.target.value as PresetEasing})}
         />
       </div>
 
