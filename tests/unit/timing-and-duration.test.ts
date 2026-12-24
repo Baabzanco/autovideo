@@ -86,7 +86,7 @@ describe('Project duration policy & sequence duration rules', () => {
     expect(computeCompositionDurationInFrames(settings, tracks)).toBe(300);
   });
 
-  it('fit-content derives duration ONLY from primary tracks (image, video, narration) and never extends for motion/music/sfx', () => {
+  it('fit-content derives duration from the last frame across ALL tracks including motion, music, and sfx', () => {
     const tracks: TimelineTrack[] = createDefaultTracks();
     const imageTrack = tracks.find((t) => t.type === 'image')!;
     const motionTrack = tracks.find((t) => t.type === 'motion')!;
@@ -107,8 +107,6 @@ describe('Project duration policy & sequence duration rules', () => {
       scale: 1,
     });
 
-    // Timing acceptance: motion clip at [100, 103) = exact 3 frames and does NOT extend composition;
-    // backgroundMusic and sfx placed far past frame 120 also NEVER extend composition.
     motionTrack.clips.push({
       id: 'mot-3f',
       trackId: motionTrack.id,
@@ -163,7 +161,26 @@ describe('Project duration policy & sequence duration rules', () => {
     };
 
     const computed = computeCompositionDurationInFrames(settings, tracks);
-    expect(computed).toBe(120);
+    expect(computed).toBe(500);
     expect(motionTrack.clips[0].endFrame - motionTrack.clips[0].startFrame).toBe(3);
+  });
+
+  it('fit-content derives duration from motion-only timelines and defaults new projects to fit-content', () => {
+    expect(DEFAULT_PROJECT_SETTINGS.durationPolicy).toBe('fit-content');
+    const tracks: TimelineTrack[] = createDefaultTracks();
+    const motionTrack = tracks.find((t) => t.type === 'motion')!;
+    motionTrack.clips.push({
+      id: 'mot-only',
+      trackId: motionTrack.id,
+      kind: 'motion',
+      motionId: 'yt-classic-subscribe',
+      presetId: 'yt-classic-subscribe',
+      startFrame: 93,
+      endFrame: 333,
+      props: {},
+    });
+
+    const computed = computeCompositionDurationInFrames(DEFAULT_PROJECT_SETTINGS, tracks);
+    expect(computed).toBe(333);
   });
 });

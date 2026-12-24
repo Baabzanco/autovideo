@@ -17,6 +17,8 @@ import {
 import cors from 'cors';
 import express from 'express';
 import {BUILT_IN_MOTION_CONFIGS} from '../../src/motions/built-in/configs';
+import {getPresetById} from '../../src/presets/registry';
+import type {SerializedUserPreset} from '../../src/presets/types';
 import type {MediaAsset} from '../../src/types/media';
 import {motionConfigJsonSchema, type MotionDefinition} from '../../src/types/motion';
 import {
@@ -42,6 +44,7 @@ import {
   MOTIONS_ROOT_DIR,
   scanCustomMotions,
 } from '../services/motionStore';
+import {readProject} from '../services/projectStore';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -124,6 +127,7 @@ export interface PreRenderValidationResult {
   inclusiveFrameRange: [number, number] | null;
   resolvedAssets: MediaAsset[];
   resolvedMotions: MotionDefinition[];
+  resolvedUserPresets: SerializedUserPreset[];
   issues: TimelineValidationIssue[];
   warnings: string[];
   errors: string[];
@@ -131,18 +135,94 @@ export interface PreRenderValidationResult {
 
 const renderJobs = new Map<string, RenderJobInternal>();
 let cachedServeUrlPromise: Promise<string> | null = null;
+let cachedBundleFingerprint: string | null = null;
+
+const BUNDLE_WATCH_PATHS = [
+  'src/remotion',
+  'src/presets',
+  'src/motions',
+  'src/services/motionRegistry.ts',
+  'src/utils/validation.ts',
+  'src/types',
+];
+
+function computeBundleFingerprint(): string {
+  const hash = crypto.createHash('sha1');
+  const visit = (absPath: string) => {
+    let stat: fs.Stats;
+    try {
+      stat = fs.statSync(absPath);
+    } catch {
+      return;
+    }
+    if (stat.isDirectory()) {
+      const entries = fs.readdirSync(absPath).sort();
+      for (const entry of entries) {
+        visit(path.join(absPath, entry));
+      }
+      return;
+    }
+    hash.update(absPath);
+    hash.update(':');
+    hash.update(String(stat.size));
+    hash.update(':');
+    hash.update(String(Math.trunc(stat.mtimeMs)));
+    hash.update('\n');
+  };
+
+  for (const rel of BUNDLE_WATCH_PATHS) {
+    visit(path.resolve(WORKSPACE_ROOT_DIR, rel));
+  }
+  return hash.digest('hex');
+}
+
+function isValidSerializedUserPreset(item: unknown): item is SerializedUserPreset {
+  if (!item || typeof item !== 'object') return false;
+  const candidate = item as Record<string, unknown>;
+  return (
+    typeof candidate.id === 'string' &&
+    candidate.id.length > 0 &&
+    typeof candidate.name === 'string' &&
+    typeof candidate.sourcePresetId === 'string' &&
+    candidate.sourcePresetId.length > 0 &&
+    typeof candidate.defaultValues === 'object' &&
+    candidate.defaultValues !== null
+  );
+}
+
+function mergeUserPresets(
+  primary: ReadonlyArray<unknown> | undefined,
+  fallback: ReadonlyArray<unknown> | undefined,
+): SerializedUserPreset[] {
+  const merged: SerializedUserPreset[] = [];
+  const seen = new Set<string>();
+  for (const list of [primary, fallback]) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      if (!isValidSerializedUserPreset(item)) continue;
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      merged.push(item);
+    }
+  }
+  return merged;
+}
 
 export function resetBundleCache(): void {
   cachedServeUrlPromise = null;
+  cachedBundleFingerprint = null;
 }
 
 async function getBundleLocation(): Promise<string> {
-  if (!cachedServeUrlPromise) {
+  const nextFingerprint = computeBundleFingerprint();
+  if (!cachedServeUrlPromise || cachedBundleFingerprint !== nextFingerprint) {
+    cachedBundleFingerprint = nextFingerprint;
     cachedServeUrlPromise = bundle({
       entryPoint: REMOTION_ENTRY_POINT,
       onProgress: () => undefined,
     }).catch((err) => {
       cachedServeUrlPromise = null;
+      cachedBundleFingerprint = null;
       throw err;
     });
   }
@@ -244,6 +324,7 @@ export async function validateBeforeRender(
       inclusiveFrameRange: null,
       resolvedAssets: [],
       resolvedMotions: [],
+      resolvedUserPresets: [],
       issues: [
         {
           id: 'render-invalid-settings',
@@ -313,13 +394,36 @@ export async function validateBeforeRender(
     }
   }
 
-  // Validate custom motion invalid folders if any referenced clip points to one
+  // Resolve user presets from request payload and merge with saved project.json fallback
+  const diskProject = await readProject(input.projectId).catch(() => null);
+  const resolvedUserPresets = mergeUserPresets(
+    input.userPresets,
+    diskProject?.project.userPresets,
+  );
+
+  // Validate custom motion invalid folders and ensure every referenced presetId resolves
   const invalidCustomMap = new Map(
     customScan.invalidFolders.map((item) => [item.folder, item.reason]),
   );
+  const issues: TimelineValidationIssue[] = [...report.allIssues];
   for (const track of input.tracks) {
     for (const clip of track.clips) {
-      if (clip.kind === 'motion' && invalidCustomMap.has(clip.motionId)) {
+      if (clip.kind !== 'motion') continue;
+      if (clip.presetId) {
+        const presetDef = getPresetById(clip.presetId, resolvedUserPresets);
+        if (!presetDef) {
+          const message = `Motion preset "${clip.presetId}" on ${track.name} could not be resolved (missing built-in or saved user preset).`;
+          errors.push(message);
+          issues.push({
+            id: `${clip.id}-missing-preset`,
+            severity: 'error',
+            code: 'MISSING_MOTION',
+            message,
+            trackId: track.id,
+            clipId: clip.id,
+          });
+        }
+      } else if (invalidCustomMap.has(clip.motionId)) {
         errors.push(
           `Custom motion "${clip.motionId}" failed validation: ${invalidCustomMap.get(clip.motionId)}`,
         );
@@ -355,7 +459,8 @@ export async function validateBeforeRender(
     inclusiveFrameRange,
     resolvedAssets: mergedAssets,
     resolvedMotions,
-    issues: report.allIssues,
+    resolvedUserPresets,
+    issues,
     warnings,
     errors,
   };
@@ -499,7 +604,7 @@ export async function startRenderJob(
           settings: input.settings,
           tracks: input.tracks,
           motions: validation.resolvedMotions,
-          userPresets: input.userPresets ?? [],
+          userPresets: validation.resolvedUserPresets,
           assets: validation.resolvedAssets,
           projectId: input.projectId,
           assetBaseUrl,
@@ -530,6 +635,11 @@ export async function startRenderJob(
           inputProps,
           frameRange: validation.inclusiveFrameRange ?? undefined,
           cancelSignal,
+          onBrowserLog: (log) => {
+            if (log.type === 'error' || log.type === 'warning') {
+              console.warn(`[Remotion render:${log.type}] ${log.text}`);
+            }
+          },
           onProgress: ({progress, renderedFrames, encodedFrames, stitchStage}) => {
             if (job.cancelRequested) return;
             job.publicState.progress = Math.max(0, Math.min(1, progress));
@@ -642,6 +752,7 @@ export async function renderCompositionStill(options: {
   tracks: TimelineTrack[];
   assets?: MediaAsset[];
   motions?: MotionDefinition[];
+  userPresets?: unknown[];
   frame: number;
   outputPath: string;
 }): Promise<string> {
@@ -653,6 +764,7 @@ export async function renderCompositionStill(options: {
     tracks: options.tracks,
     assets: options.assets,
     motions: options.motions,
+    userPresets: options.userPresets,
   });
 
   if (!validation.valid) {
@@ -666,6 +778,7 @@ export async function renderCompositionStill(options: {
       settings: options.settings,
       tracks: options.tracks,
       motions: validation.resolvedMotions,
+      userPresets: validation.resolvedUserPresets,
       assets: validation.resolvedAssets,
       projectId: options.projectId,
       assetBaseUrl,

@@ -43,6 +43,7 @@ export function RenderModal({open, onClose}: RenderModalProps) {
   const settings = useProjectStore((state) => state.settings);
   const tracks = useProjectStore((state) => state.tracks);
   const assets = useProjectStore((state) => state.assets);
+  const userPresets = useProjectStore((state) => state.userPresets);
 
   const compositionDuration = useMemo(
     () => computeCompositionDurationInFrames(settings, tracks),
@@ -91,8 +92,10 @@ export function RenderModal({open, onClose}: RenderModalProps) {
       setSubmitError(null);
       setIsStarting(false);
       setJob(null);
+    } else if (rangeMode === 'full') {
+      setRangeEnd(compositionDuration);
     }
-  }, [open, projectId, settings.outputFormat, settings.quality, compositionDuration]);
+  }, [open, projectId, settings.outputFormat, settings.quality, compositionDuration, rangeMode]);
 
   // Fetch suggested output folders on open or retry.
   useEffect(() => {
@@ -122,6 +125,7 @@ export function RenderModal({open, onClose}: RenderModalProps) {
       assets,
       // Backend always re-scans motions from disk; omit bulky array to keep payload small.
       motions: [],
+      userPresets,
       outputFormat,
       quality,
       frameRange:
@@ -161,6 +165,7 @@ export function RenderModal({open, onClose}: RenderModalProps) {
     settings,
     tracks,
     assets,
+    userPresets,
     outputFormat,
     quality,
     rangeMode,
@@ -277,6 +282,7 @@ export function RenderModal({open, onClose}: RenderModalProps) {
         assets,
         // Backend always re-scans motions from disk; omit bulky array to keep payload small.
         motions: [],
+        userPresets,
         outputDir: outputDir.trim() || undefined,
         outputFilename: outputFilename.trim() || undefined,
         outputFormat,
@@ -339,7 +345,7 @@ export function RenderModal({open, onClose}: RenderModalProps) {
               </span>
               <span className="font-mono text-[11px] text-[var(--studio-text-muted)]">
                 {settings.width}×{settings.height} · {settings.fps} fps · {compositionDuration}f (
-                {formatSecondsFixed(compositionDuration, settings.fps)}s) · {settings.durationPolicy}
+                {formatSecondsFixed(compositionDuration, settings.fps)}s) · Auto (last frame)
               </span>
             </div>
             <span className="font-mono text-[11px] text-[var(--studio-text-secondary)]">

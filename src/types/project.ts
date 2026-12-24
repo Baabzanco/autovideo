@@ -119,7 +119,7 @@ export const DEFAULT_PROJECT_SETTINGS: ProjectSettings = {
   outputFormat: 'mp4',
   quality: 'high',
   audioSampleRate: 48000,
-  durationPolicy: 'fixed',
+  durationPolicy: 'fit-content',
   motionBrand: DEFAULT_MOTION_BRAND,
 };
 

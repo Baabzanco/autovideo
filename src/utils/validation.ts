@@ -2,7 +2,6 @@ import type {MediaAsset} from '../types/media';
 import type {MotionDefinition} from '../types/motion';
 import {FPS_OPTIONS, type ProjectSettings} from '../types/project';
 import {
-  PRIMARY_DURATION_TRACK_TYPES,
   type TimelineClip,
   type TimelineTrack,
 } from '../types/timeline';
@@ -41,10 +40,11 @@ export interface TimelineValidationReport {
 }
 
 /**
- * Computes effective composition duration in integer frames based on ProjectSettings.durationPolicy.
+ * Computes effective composition duration in integer frames.
  * - 'fixed': strictly uses settings.durationInFrames (clips never extend composition).
- * - 'fit-content': derives duration ONLY from primary tracks (image + video + narration).
- *   Overlays (motion), backgroundMusic, and sfx tracks MUST NEVER extend composition duration.
+ * - 'fit-content': derives duration from the last frame of ANY valid clip across all tracks
+ *   (image, video, motion, narration, backgroundMusic, sfx), falling back to explicitDuration
+ *   only when the timeline has no clips.
  */
 export function computeCompositionDurationInFrames(
   settings: Pick<ProjectSettings, 'durationInFrames' | 'durationPolicy'>,
@@ -59,11 +59,8 @@ export function computeCompositionDurationInFrames(
     return explicitDuration;
   }
 
-  let maxPrimaryEnd = 0;
+  let maxContentEnd = 0;
   for (const track of tracks) {
-    if (!PRIMARY_DURATION_TRACK_TYPES.includes(track.type)) {
-      continue;
-    }
     for (const clip of track.clips) {
       if (
         Number.isInteger(clip.startFrame) &&
@@ -71,12 +68,12 @@ export function computeCompositionDurationInFrames(
         clip.startFrame >= 0 &&
         clip.endFrame > clip.startFrame
       ) {
-        maxPrimaryEnd = Math.max(maxPrimaryEnd, clip.endFrame);
+        maxContentEnd = Math.max(maxContentEnd, clip.endFrame);
       }
     }
   }
 
-  return maxPrimaryEnd > 0 ? maxPrimaryEnd : explicitDuration;
+  return maxContentEnd > 0 ? maxContentEnd : explicitDuration;
 }
 
 function addClipIssue(

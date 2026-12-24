@@ -50,6 +50,7 @@ export interface RenderStartPayload {
   tracks: TimelineTrack[];
   assets: MediaAsset[];
   motions: MotionDefinition[];
+  userPresets?: unknown[];
   outputDir?: string;
   outputFilename?: string;
   outputFormat?: OutputFormat;

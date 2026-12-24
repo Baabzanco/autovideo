@@ -810,9 +810,13 @@ export const useProjectStore = create<ProjectStoreState>((rawSet, get) => {
           // Keep snapshot assets if backend media endpoint is temporarily unreachable
         }
 
+        const normalizedSettings = {
+          ...proj.settings,
+          durationPolicy: 'fit-content' as const,
+        };
         const autoMotion = applyAutoMotionToTracks(proj.tracks);
         const effectiveDuration = computeCompositionDurationInFrames(
-          proj.settings,
+          normalizedSettings,
           autoMotion.tracks,
         );
 
@@ -827,7 +831,7 @@ export const useProjectStore = create<ProjectStoreState>((rawSet, get) => {
 
         rawSet({
           projectId: proj.projectId,
-          settings: proj.settings,
+          settings: normalizedSettings,
           tracks: autoMotion.tracks,
           assets: mergedAssets,
           userPresets: mergedUserPresets,
@@ -866,9 +870,13 @@ export const useProjectStore = create<ProjectStoreState>((rawSet, get) => {
       try {
         const diskLoaded = await fetchProject('default-project');
         const {project} = diskLoaded;
+        const normalizedSettings = {
+          ...project.settings,
+          durationPolicy: 'fit-content' as const,
+        };
         const autoMotion = applyAutoMotionToTracks(project.tracks);
         const effectiveDuration = computeCompositionDurationInFrames(
-          project.settings,
+          normalizedSettings,
           autoMotion.tracks,
         );
         const existingUserPresets = get().userPresets;
@@ -881,7 +889,7 @@ export const useProjectStore = create<ProjectStoreState>((rawSet, get) => {
         ];
         rawSet({
           projectId: project.projectId,
-          settings: project.settings,
+          settings: normalizedSettings,
           tracks: autoMotion.tracks,
           assets: project.assets,
           userPresets: mergedUserPresets,
@@ -991,9 +999,13 @@ export const useProjectStore = create<ProjectStoreState>((rawSet, get) => {
         allWarnings.push(`Missing motion plugin(s): ${missingMotions.join(', ')}.`);
       }
 
+      const normalizedSettings = {
+        ...project.settings,
+        durationPolicy: 'fit-content' as const,
+      };
       const autoMotion = applyAutoMotionToTracks(project.tracks);
       const effectiveDuration = computeCompositionDurationInFrames(
-        project.settings,
+        normalizedSettings,
         autoMotion.tracks,
       );
 
@@ -1008,7 +1020,7 @@ export const useProjectStore = create<ProjectStoreState>((rawSet, get) => {
 
       rawSet({
         projectId: project.projectId,
-        settings: project.settings,
+        settings: normalizedSettings,
         tracks: autoMotion.tracks,
         assets: project.assets,
         userPresets: mergedUserPresets,

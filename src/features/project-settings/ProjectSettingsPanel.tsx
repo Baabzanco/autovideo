@@ -9,14 +9,12 @@ import {
 import {useProjectStore} from '../../store/projectStore';
 import {
   AUDIO_SAMPLE_RATES,
-  DURATION_POLICIES,
   FPS_OPTIONS,
   OUTPUT_FORMATS,
   QUALITY_PRESETS,
   RESOLUTION_PRESETS,
   findResolutionPresetId,
   type AudioSampleRate,
-  type DurationPolicy,
   type OutputFormat,
   type RenderQuality,
   type SupportedFps,
@@ -52,11 +50,6 @@ const SAMPLE_RATE_SELECT_OPTIONS = AUDIO_SAMPLE_RATES.map((rate) => ({
   label: `${(rate / 1000).toFixed(rate % 1000 === 0 ? 0 : 1)} kHz`,
 }));
 
-const DURATION_POLICY_OPTIONS = DURATION_POLICIES.map((policy) => ({
-  value: policy,
-  label: policy === 'fixed' ? 'Fixed Explicit Duration' : 'Fit Primary (Image + Video + Narration)',
-}));
-
 export function ProjectSettingsPanel() {
   const settings = useProjectStore((state) => state.settings);
   const tracks = useProjectStore((state) => state.tracks);
@@ -78,8 +71,6 @@ export function ProjectSettingsPanel() {
   const [nameDraft, setNameDraft] = useState<string>(settings.name);
   const [widthDraft, setWidthDraft] = useState<string>(String(settings.width));
   const [heightDraft, setHeightDraft] = useState<string>(String(settings.height));
-  const [framesDraft, setFramesDraft] = useState<string>(String(settings.durationInFrames));
-  const [secondsDraft, setSecondsDraft] = useState<string>(String(settings.durationSeconds));
   const [bgColorDraft, setBgColorDraft] = useState<string>(settings.backgroundColor);
   const [bgImageDraft, setBgImageDraft] = useState<string>(settings.backgroundImage);
 
@@ -87,8 +78,6 @@ export function ProjectSettingsPanel() {
     setNameDraft(settings.name);
     setWidthDraft(String(settings.width));
     setHeightDraft(String(settings.height));
-    setFramesDraft(String(settings.durationInFrames));
-    setSecondsDraft(String(settings.durationSeconds));
     setBgColorDraft(settings.backgroundColor);
     setBgImageDraft(settings.backgroundImage);
   }, [settings]);
@@ -149,32 +138,10 @@ export function ProjectSettingsPanel() {
     updateSettings({height: nextHeight});
   };
 
-  const handleFramesChange = (raw: string) => {
-    setFramesDraft(raw);
-    const parsed = Number(raw);
-    if (raw.trim() === '' || !Number.isFinite(parsed)) {
-      updateSettings({durationInFrames: 0});
-      return;
-    }
-    updateSettings({durationInFrames: Math.trunc(parsed)});
-  };
-
-  const handleSecondsChange = (raw: string) => {
-    setSecondsDraft(raw);
-    const parsed = Number(raw);
-    if (raw.trim() === '' || !Number.isFinite(parsed)) {
-      updateSettings({durationSeconds: -1});
-      return;
-    }
-    updateSettings({durationSeconds: parsed});
-  };
-
   const syncDraftsToValidSettings = () => {
     setNameDraft(settings.name);
     setWidthDraft(String(settings.width));
     setHeightDraft(String(settings.height));
-    setFramesDraft(String(settings.durationInFrames));
-    setSecondsDraft(String(settings.durationSeconds));
     setBgColorDraft(settings.backgroundColor);
     setBgImageDraft(settings.backgroundImage);
     clearValidationError();
@@ -265,52 +232,22 @@ export function ProjectSettingsPanel() {
         <span className="text-[11px] font-semibold text-[var(--studio-text-secondary)]">
           Timing &amp; Frame Rate
         </span>
-        <div className="grid grid-cols-2 gap-2">
-          <Select
-            id="project-fps"
-            label="Frame Rate"
-            options={FPS_SELECT_OPTIONS}
-            value={String(settings.fps)}
-            onChange={(event) =>
-              updateSettings({fps: Number(event.target.value) as SupportedFps})
-            }
-          />
-          <Select
-            id="project-duration-policy"
-            label="Duration Policy"
-            options={DURATION_POLICY_OPTIONS}
-            value={settings.durationPolicy}
-            onChange={(event) =>
-              updateSettings({durationPolicy: event.target.value as DurationPolicy})
-            }
-          />
+        <Select
+          id="project-fps"
+          label="Frame Rate"
+          options={FPS_SELECT_OPTIONS}
+          value={String(settings.fps)}
+          onChange={(event) =>
+            updateSettings({fps: Number(event.target.value) as SupportedFps})
+          }
+        />
+        <div
+          data-testid="auto-duration-summary"
+          className="text-[11px] font-mono tabular-nums text-[var(--studio-text-muted)]"
+        >
+          Auto duration: {effectiveDurationInFrames}f (
+          {formatSecondsFixed(effectiveDurationInFrames, settings.fps, 2)}s) · Last frame in timeline
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <NumberInput
-            id="project-duration-frames"
-            label="Duration (Frames)"
-            unit="fr"
-            min={1}
-            step={1}
-            value={framesDraft}
-            onChange={(event) => handleFramesChange(event.target.value)}
-          />
-          <NumberInput
-            id="project-duration-seconds"
-            label="Duration (Seconds)"
-            unit="s"
-            min={0.1}
-            step={0.5}
-            value={secondsDraft}
-            onChange={(event) => handleSecondsChange(event.target.value)}
-          />
-        </div>
-        {settings.durationPolicy === 'fit-content' ? (
-          <div className="text-[11px] font-mono tabular-nums text-[var(--studio-text-muted)]">
-            Derived composition: {effectiveDurationInFrames}f (
-            {formatSecondsFixed(effectiveDurationInFrames, settings.fps, 3)}s) · Overlays &amp; music never extend
-          </div>
-        ) : null}
       </div>
 
       {/* Background */}

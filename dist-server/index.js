@@ -1243,6 +1243,15 @@ import { z as z4 } from "zod";
 import { z as z3 } from "zod";
 
 // src/presets/types.ts
+var PRESET_CATEGORIES = [
+  "Before & After",
+  "Animated Callouts",
+  "Quote Animation",
+  "Kinetic Typography",
+  "Custom Transitions",
+  "Chapter Titles",
+  "YouTube Motion Graphics"
+];
 var PRESET_EASINGS = [
   "linear",
   "easeIn",
@@ -1255,6 +1264,82 @@ var PRESET_EASINGS = [
   "overshoot",
   "spring",
   "cubicBezier"
+];
+var DEFAULT_FONT_FAMILY_OPTIONS = [
+  { label: "Inter / System Sans", value: "Inter, system-ui, -apple-system, sans-serif" },
+  { label: "Plus Jakarta Sans", value: '"Plus Jakarta Sans", Inter, system-ui, sans-serif' },
+  { label: "Space Grotesk", value: '"Space Grotesk", Inter, system-ui, sans-serif' },
+  { label: "Georgia Serif", value: 'Georgia, "Times New Roman", serif' },
+  { label: "Playfair Editorial", value: '"Playfair Display", Georgia, serif' },
+  { label: "Vazirmatn (Persian / Arabic)", value: '"Vazirmatn", "Noto Naskh Arabic", Tahoma, sans-serif' },
+  { label: "Noto Naskh Arabic", value: '"Noto Naskh Arabic", "Vazirmatn", serif' },
+  { label: "JetBrains Mono", value: '"JetBrains Mono", ui-monospace, monospace' },
+  { label: "Impact Display", value: 'Impact, "Arial Black", sans-serif' }
+];
+var DEFAULT_FONT_WEIGHT_OPTIONS = [
+  { label: "Regular (400)", value: "400" },
+  { label: "Medium (500)", value: "500" },
+  { label: "SemiBold (600)", value: "600" },
+  { label: "Bold (700)", value: "700" },
+  { label: "ExtraBold (800)", value: "800" },
+  { label: "Black (900)", value: "900" }
+];
+var DEFAULT_BLEND_MODE_OPTIONS = [
+  { label: "Normal", value: "normal" },
+  { label: "Screen", value: "screen" },
+  { label: "Overlay", value: "overlay" },
+  { label: "Multiply", value: "multiply" },
+  { label: "Soft Light", value: "soft-light" },
+  { label: "Lighten", value: "lighten" },
+  { label: "Darken", value: "darken" }
+];
+var DEFAULT_EASING_OPTIONS = [
+  { label: "Linear", value: "linear" },
+  { label: "Ease In", value: "easeIn" },
+  { label: "Ease Out", value: "easeOut" },
+  { label: "Ease In Out", value: "easeInOut" },
+  { label: "Smooth", value: "smooth" },
+  { label: "Ease Out Cubic", value: "easeOutCubic" },
+  { label: "Ease In Out Cubic", value: "easeInOutCubic" },
+  { label: "Spring", value: "spring" },
+  { label: "Bounce", value: "bounce" },
+  { label: "Overshoot", value: "overshoot" },
+  { label: "Custom Cubic B\xE9zier", value: "cubicBezier" }
+];
+var DEFAULT_DIRECTION_OPTIONS = [
+  { label: "Slide Up", value: "up" },
+  { label: "Slide Down", value: "down" },
+  { label: "Slide Left", value: "left" },
+  { label: "Slide Right", value: "right" },
+  { label: "Center Fade", value: "center" },
+  { label: "Scale Pop", value: "scale" }
+];
+var DEFAULT_LOOP_OPTIONS = [
+  { label: "None (Play Once)", value: "none" },
+  { label: "Loop", value: "loop" },
+  { label: "Ping-Pong", value: "pingpong" }
+];
+var DEFAULT_ANCHOR_OPTIONS = [
+  { label: "Center", value: "center" },
+  { label: "Top Left", value: "top left" },
+  { label: "Top Center", value: "top center" },
+  { label: "Top Right", value: "top right" },
+  { label: "Center Left", value: "center left" },
+  { label: "Center Right", value: "center right" },
+  { label: "Bottom Left", value: "bottom left" },
+  { label: "Bottom Center", value: "bottom center" },
+  { label: "Bottom Right", value: "bottom right" }
+];
+var DEFAULT_ALIGN_PRESET_OPTIONS = [
+  { label: "Center", value: "center" },
+  { label: "Top", value: "top" },
+  { label: "Bottom", value: "bottom" },
+  { label: "Left", value: "left" },
+  { label: "Right", value: "right" },
+  { label: "Bottom Left", value: "bottom-left" },
+  { label: "Bottom Right", value: "bottom-right" },
+  { label: "Top Left", value: "top-left" },
+  { label: "Top Right", value: "top-right" }
 ];
 
 // src/presets/brand.ts
@@ -1344,7 +1429,7 @@ var DEFAULT_PROJECT_SETTINGS = {
   outputFormat: "mp4",
   quality: "high",
   audioSampleRate: 48e3,
-  durationPolicy: "fixed",
+  durationPolicy: "fit-content",
   motionBrand: DEFAULT_MOTION_BRAND
 };
 
@@ -1356,11 +1441,6 @@ var TRACK_TYPES = [
   "narration",
   "backgroundMusic",
   "sfx"
-];
-var PRIMARY_DURATION_TRACK_TYPES = [
-  "image",
-  "video",
-  "narration"
 ];
 var IMAGE_MOTION_TYPES = [
   "static",
@@ -2195,24 +2275,7178 @@ var BUILT_IN_MOTION_CONFIGS = [
   { folder: "TextReveal", config: config_default11 }
 ];
 
+// src/presets/registry.ts
+import { z as z6 } from "zod";
+
+// src/presets/easing.ts
+function clamp01(value) {
+  if (!Number.isFinite(value)) return 0;
+  if (value <= 0) return 0;
+  if (value >= 1) return 1;
+  return value;
+}
+function clamp(value, min, max) {
+  if (!Number.isFinite(value)) return min;
+  if (value < min) return min;
+  if (value > max) return max;
+  return value;
+}
+function parseNumber(value, fallback) {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() !== "") {
+    const n = Number(value);
+    if (Number.isFinite(n)) return n;
+  }
+  return fallback;
+}
+function parseString(value, fallback) {
+  return typeof value === "string" ? value : fallback;
+}
+function parseBoolean(value, fallback) {
+  return typeof value === "boolean" ? value : fallback;
+}
+function parseBezier(value, fallback = [0.22, 1, 0.36, 1]) {
+  if (Array.isArray(value) && value.length === 4) {
+    const nums = value.map((v, i) => parseNumber(v, fallback[i]));
+    return [
+      clamp(nums[0], 0, 1),
+      clamp(nums[1], -1, 2),
+      clamp(nums[2], 0, 1),
+      clamp(nums[3], -1, 2)
+    ];
+  }
+  return fallback;
+}
+function cubicBezier(t, points) {
+  const x = clamp01(t);
+  if (x === 0 || x === 1) return x;
+  const [x1, y1, x2, y2] = points;
+  const sampleCurveX = (u2) => ((1 - 3 * x2 + 3 * x1) * u2 + (3 * x2 - 6 * x1)) * u2 * u2 + 3 * x1 * u2;
+  const sampleCurveY = (u2) => ((1 - 3 * y2 + 3 * y1) * u2 + (3 * y2 - 6 * y1)) * u2 * u2 + 3 * y1 * u2;
+  const sampleCurveDerivativeX = (u2) => (3 * (1 - 3 * x2 + 3 * x1) * u2 + 2 * (3 * x2 - 6 * x1)) * u2 + 3 * x1;
+  let u = x;
+  for (let i = 0; i < 8; i += 1) {
+    const err = sampleCurveX(u) - x;
+    if (Math.abs(err) < 1e-6) {
+      return sampleCurveY(u);
+    }
+    const deriv = sampleCurveDerivativeX(u);
+    if (Math.abs(deriv) < 1e-6) break;
+    u -= err / deriv;
+  }
+  let lo = 0;
+  let hi = 1;
+  u = x;
+  for (let i = 0; i < 16; i += 1) {
+    const val = sampleCurveX(u);
+    if (Math.abs(val - x) < 1e-6) break;
+    if (x > val) lo = u;
+    else hi = u;
+    u = (lo + hi) * 0.5;
+  }
+  return sampleCurveY(u);
+}
+function easeBounceOut(t) {
+  const x = clamp01(t);
+  const n1 = 7.5625;
+  const d1 = 2.75;
+  if (x < 1 / d1) {
+    return n1 * x * x;
+  }
+  if (x < 2 / d1) {
+    const p2 = x - 1.5 / d1;
+    return n1 * p2 * p2 + 0.75;
+  }
+  if (x < 2.5 / d1) {
+    const p2 = x - 2.25 / d1;
+    return n1 * p2 * p2 + 0.9375;
+  }
+  const p = x - 2.625 / d1;
+  return n1 * p * p + 0.984375;
+}
+function easeOvershoot(t, amount = 1.70158) {
+  const x = clamp01(t);
+  const c1 = Math.max(0.1, amount);
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+}
+function easeSpring(t, overshoot = 0.35) {
+  const x = clamp01(t);
+  if (x === 0 || x === 1) return x;
+  const damping = clamp(7.5 - overshoot * 4.5, 2.2, 10);
+  const freq = clamp(9 + overshoot * 8, 6, 18);
+  return 1 - Math.exp(-damping * x) * Math.cos(freq * x);
+}
+function applyPresetEasing(t, easing, options) {
+  const x = clamp01(t);
+  const overshootAmt = clamp(options?.overshoot ?? 0.25, 0, 1);
+  switch (easing) {
+    case "linear":
+      return x;
+    case "easeIn":
+      return x * x;
+    case "easeOut":
+      return 1 - (1 - x) * (1 - x);
+    case "easeInOut":
+      return x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+    case "smooth":
+      return cubicBezier(x, [0.22, 1, 0.36, 1]);
+    case "easeOutCubic":
+      return 1 - Math.pow(1 - x, 3);
+    case "easeInOutCubic":
+      return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    case "bounce":
+      return easeBounceOut(x);
+    case "overshoot":
+      return easeOvershoot(x, 0.9 + overshootAmt * 2.4);
+    case "spring":
+      return easeSpring(x, overshootAmt);
+    case "cubicBezier":
+      return cubicBezier(x, options?.bezier ?? [0.22, 1, 0.36, 1]);
+    default:
+      return x;
+  }
+}
+function getDirectionVector(direction) {
+  switch (direction) {
+    case "left":
+      return { x: 1, y: 0 };
+    case "right":
+      return { x: -1, y: 0 };
+    case "up":
+      return { x: 0, y: 1 };
+    case "down":
+      return { x: 0, y: -1 };
+    case "center":
+    case "scale":
+    default:
+      return { x: 0, y: 0 };
+  }
+}
+function evaluateStandardPresetAnimation(context) {
+  const fps = Math.max(1, context.fps || 30);
+  const safeTotalFrames = Math.max(1, context.totalFrames || 1);
+  const rawFrame = clamp(context.localFrame, 0, safeTotalFrames);
+  const speed = clamp(parseNumber(context.params.animationSpeed, 1), 0.25, 4);
+  const delaySec = Math.max(0, parseNumber(context.params.delay, 0));
+  const enterSecRaw = Math.max(0.05, parseNumber(context.params.entranceDuration, 0.6) / speed);
+  const holdSecRaw = Math.max(0, parseNumber(context.params.holdDuration, 1.4));
+  const exitSecRaw = Math.max(0, parseNumber(context.params.exitDuration, 0.5) / speed);
+  const staggerSec = Math.max(0, parseNumber(context.params.stagger, 0.08) / speed);
+  const loopMode = parseString(context.params.loopMode, "none");
+  const reverse = parseBoolean(context.params.reverse, false);
+  const direction = parseString(context.params.direction, "up");
+  const easing = parseString(context.params.easing, "easeOutCubic");
+  const bezier = parseBezier(context.params.bezierCurve, [0.22, 1, 0.36, 1]);
+  const overshoot = clamp(parseNumber(context.params.overshoot, 0.25), 0, 1);
+  const durationBehavior = parseString(context.params.durationBehavior, "preserve-phases");
+  const lifecycleMode = parseString(
+    context.params.lifecycleMode,
+    "complete"
+  );
+  const enterSec = lifecycleMode === "hold-only" || lifecycleMode === "outro-only" ? 0 : enterSecRaw;
+  const exitSec = lifecycleMode === "intro-only" || lifecycleMode === "hold-only" ? 0 : exitSecRaw;
+  const totalSec = safeTotalFrames / fps;
+  let elapsedSec = rawFrame / fps;
+  if (reverse) {
+    elapsedSec = Math.max(0, totalSec - elapsedSec);
+  }
+  const delayAdjusted = elapsedSec - delaySec;
+  const activeSpan = Math.max(0.05, totalSec - delaySec);
+  let effectiveSec = delayAdjusted;
+  let timelineProgress = delayAdjusted <= 0 ? 0 : clamp01(delayAdjusted / activeSpan);
+  if (delayAdjusted > 0) {
+    const cycleSec = Math.max(0.25, enterSec + holdSecRaw + exitSec);
+    if (loopMode === "loop") {
+      effectiveSec = delayAdjusted % cycleSec;
+      timelineProgress = clamp01(effectiveSec / cycleSec);
+    } else if (loopMode === "pingpong") {
+      const doubleCycle = cycleSec * 2;
+      const mod = delayAdjusted % doubleCycle;
+      effectiveSec = mod <= cycleSec ? mod : doubleCycle - mod;
+      timelineProgress = clamp01(effectiveSec / cycleSec);
+    }
+  }
+  const desiredPhaseSum = enterSec + exitSec;
+  const referenceSum = Math.max(0.25, enterSec + holdSecRaw + exitSec);
+  const availableDuration = loopMode === "none" ? activeSpan : referenceSum;
+  const scaleFactor = durationBehavior === "stretch" && loopMode === "none" ? availableDuration / referenceSum : desiredPhaseSum > availableDuration && desiredPhaseSum > 0 ? availableDuration / desiredPhaseSum : 1;
+  const effEnter = enterSec * scaleFactor;
+  const effExit = exitSec * scaleFactor;
+  const exitStart = Math.max(effEnter, availableDuration - effExit);
+  let phase = "hold";
+  let enterRaw = 0;
+  let exitRaw = 0;
+  if (delayAdjusted < 0) {
+    phase = "delay";
+    enterRaw = 0;
+    exitRaw = 0;
+  } else if (lifecycleMode === "hold-only") {
+    phase = "hold";
+    enterRaw = 1;
+    exitRaw = 0;
+  } else if (effEnter > 0 && effectiveSec < effEnter) {
+    phase = "entrance";
+    enterRaw = clamp01(effectiveSec / effEnter);
+    exitRaw = 0;
+  } else if (effExit > 0 && effectiveSec >= exitStart) {
+    phase = effectiveSec >= availableDuration ? "complete" : "exit";
+    enterRaw = 1;
+    exitRaw = clamp01((effectiveSec - exitStart) / effExit);
+  } else {
+    phase = "hold";
+    enterRaw = 1;
+    exitRaw = 0;
+  }
+  const enterProgress = effEnter === 0 ? delayAdjusted < 0 ? 0 : 1 : applyPresetEasing(enterRaw, easing, { bezier, overshoot });
+  const exitProgress = effExit > 0 ? applyPresetEasing(exitRaw, "easeInOutCubic", { bezier, overshoot: 0 }) : 0;
+  const presence = enterProgress * (1 - exitProgress);
+  const clampedPresence = clamp01(presence);
+  const transitionProgress = applyPresetEasing(timelineProgress, easing, { bezier, overshoot });
+  const dirVec = getDirectionVector(direction);
+  const motionDelta = 1 - enterProgress + exitProgress * -0.6;
+  const offsetX = dirVec.x * motionDelta;
+  const offsetY = dirVec.y * motionDelta;
+  const getStaggerProgress = (index, totalItems) => {
+    if (delayAdjusted < 0) return 0;
+    if (effEnter === 0) return 1 - exitProgress;
+    const count = Math.max(1, totalItems);
+    const maxStaggerWindow = Math.min(effEnter * 0.65, staggerSec * Math.max(0, count - 1));
+    const perItemDelay = count > 1 ? maxStaggerWindow * index / (count - 1) : 0;
+    const itemDuration = Math.max(0.12, effEnter - maxStaggerWindow * 0.45);
+    const itemRaw = clamp01((effectiveSec - perItemDelay) / itemDuration);
+    const itemEnter = applyPresetEasing(itemRaw, easing, { bezier, overshoot });
+    return itemEnter * (1 - exitProgress);
+  };
+  return {
+    timelineProgress,
+    enterProgress,
+    exitProgress,
+    presence,
+    clampedPresence,
+    offsetX,
+    offsetY,
+    transitionProgress,
+    phase,
+    getStaggerProgress
+  };
+}
+
+// src/presets/beforeAfterDefinitions.ts
+function buildMediaTransformFields(prefix) {
+  const name = prefix === "before" ? "Before" : "After";
+  return [
+    {
+      key: `${prefix}Media`,
+      label: `${name} Media (Image / Video)`,
+      section: "content",
+      type: "media",
+      mediaAccept: "any",
+      description: `Independent ${name} image or video source`
+    },
+    {
+      key: `${prefix}FitMode`,
+      label: `${name} \u2014 Fit Mode`,
+      section: "transform",
+      displaySection: "layout",
+      type: "select",
+      options: [
+        { label: "Cover (Fill)", value: "cover" },
+        { label: "Contain (Letterbox)", value: "contain" },
+        { label: "Stretch (Fill)", value: "fill" }
+      ]
+    },
+    {
+      key: `${prefix}PosX`,
+      label: `${name} \u2014 Position X`,
+      section: "transform",
+      displaySection: "layout",
+      type: "slider",
+      min: -50,
+      max: 50,
+      step: 0.5,
+      unit: "%"
+    },
+    {
+      key: `${prefix}PosY`,
+      label: `${name} \u2014 Position Y`,
+      section: "transform",
+      displaySection: "layout",
+      type: "slider",
+      min: -50,
+      max: 50,
+      step: 0.5,
+      unit: "%"
+    },
+    {
+      key: `${prefix}Scale`,
+      label: `${name} \u2014 Scale`,
+      section: "transform",
+      type: "slider",
+      min: 0.5,
+      max: 3,
+      step: 0.02,
+      unit: "\xD7"
+    },
+    {
+      key: `${prefix}Rotation`,
+      label: `${name} \u2014 Rotation`,
+      section: "transform",
+      type: "slider",
+      min: -180,
+      max: 180,
+      step: 1,
+      unit: "\xB0"
+    },
+    {
+      key: `${prefix}CropTop`,
+      label: `${name} \u2014 Crop Top`,
+      section: "transform",
+      displaySection: "advanced",
+      type: "slider",
+      min: 0,
+      max: 45,
+      step: 1,
+      unit: "%"
+    },
+    {
+      key: `${prefix}CropRight`,
+      label: `${name} \u2014 Crop Right`,
+      section: "transform",
+      displaySection: "advanced",
+      type: "slider",
+      min: 0,
+      max: 45,
+      step: 1,
+      unit: "%"
+    },
+    {
+      key: `${prefix}CropBottom`,
+      label: `${name} \u2014 Crop Bottom`,
+      section: "transform",
+      displaySection: "advanced",
+      type: "slider",
+      min: 0,
+      max: 45,
+      step: 1,
+      unit: "%"
+    },
+    {
+      key: `${prefix}CropLeft`,
+      label: `${name} \u2014 Crop Left`,
+      section: "transform",
+      displaySection: "advanced",
+      type: "slider",
+      min: 0,
+      max: 45,
+      step: 1,
+      unit: "%"
+    },
+    {
+      key: `${prefix}VideoOffset`,
+      label: `${name} \u2014 Video Offset`,
+      section: "content",
+      displaySection: "advanced",
+      groupLabel: "Video Playback Options",
+      type: "number",
+      min: 0,
+      max: 600,
+      step: 0.1,
+      unit: "s",
+      description: `Start offset in seconds if ${name} source is a video`
+    },
+    {
+      key: `${prefix}Muted`,
+      label: `${name} \u2014 Mute Video`,
+      section: "content",
+      displaySection: "advanced",
+      groupLabel: "Video Playback Options",
+      type: "boolean"
+    }
+  ];
+}
+var BEFORE_AFTER_MEDIA_DEFAULTS = {
+  beforeMedia: "",
+  beforeFitMode: "cover",
+  beforePosX: 0,
+  beforePosY: 0,
+  beforeScale: 1,
+  beforeRotation: 0,
+  beforeCropTop: 0,
+  beforeCropRight: 0,
+  beforeCropBottom: 0,
+  beforeCropLeft: 0,
+  beforeVideoOffset: 0,
+  beforeMuted: true,
+  afterMedia: "",
+  afterFitMode: "cover",
+  afterPosX: 0,
+  afterPosY: 0,
+  afterScale: 1,
+  afterRotation: 0,
+  afterCropTop: 0,
+  afterCropRight: 0,
+  afterCropBottom: 0,
+  afterCropLeft: 0,
+  afterVideoOffset: 0,
+  afterMuted: true
+};
+function buildLabelFields(allowCenter = true) {
+  return [
+    { key: "showLabels", label: "Show Before / After Labels", section: "content", type: "boolean" },
+    { key: "beforeLabel", label: "Before Label", section: "content", type: "text", showWhen: { key: "showLabels", equals: true } },
+    { key: "afterLabel", label: "After Label", section: "content", type: "text", showWhen: { key: "showLabels", equals: true } },
+    {
+      key: "labelPosition",
+      label: "Label Placement",
+      section: "content",
+      type: "select",
+      showWhen: { key: "showLabels", equals: true },
+      options: [
+        { label: "Top Corners", value: "top-corners" },
+        { label: "Bottom Corners", value: "bottom-corners" },
+        ...allowCenter ? [
+          { label: "Top Center", value: "top-center" },
+          { label: "Bottom Center", value: "bottom-center" }
+        ] : [],
+        { label: "Hidden", value: "hidden" }
+      ]
+    },
+    {
+      key: "labelBg",
+      label: "Label Background",
+      section: "appearance",
+      type: "color",
+      showWhen: { key: "showLabels", equals: true }
+    },
+    {
+      key: "labelBgOpacity",
+      label: "Label Background Opacity",
+      section: "appearance",
+      type: "slider",
+      min: 0,
+      max: 1,
+      step: 0.05,
+      showWhen: { key: "showLabels", equals: true }
+    },
+    {
+      key: "labelRadius",
+      label: "Label Corner Radius",
+      section: "appearance",
+      type: "slider",
+      min: 0,
+      max: 32,
+      step: 1,
+      unit: "px",
+      showWhen: { key: "showLabels", equals: true }
+    },
+    {
+      key: "labelTextColor",
+      label: "Label Text Color",
+      section: "typography",
+      type: "color",
+      showWhen: { key: "showLabels", equals: true }
+    },
+    { key: "transparentBg", label: "Transparent Background", section: "appearance", type: "boolean" }
+  ];
+}
+var BEFORE_AFTER_LABEL_DEFAULTS = {
+  showLabels: true,
+  beforeLabel: "BEFORE",
+  afterLabel: "AFTER",
+  labelPosition: "top-corners",
+  labelBg: "#0f0a1c",
+  labelBgOpacity: 0.72,
+  labelRadius: 6,
+  labelTextColor: "#f8fafc",
+  transparentBg: false
+};
+function createBeforeAfterPresets(shared) {
+  const {
+    buildTransformFields: buildTransformFields2,
+    commonTransformDefaults,
+    buildAppearanceFields: buildAppearanceFields2,
+    commonAppearanceDefaults,
+    buildTypographyFields: buildTypographyFields2,
+    commonTypographyDefaults,
+    buildAnimationFields: buildAnimationFields2,
+    commonAnimationDefaults
+  } = shared;
+  return [
+    // ── Preset 01 — Split Reveal (4s / 120f) ──────────────────────────────────
+    {
+      id: "ba-split-reveal",
+      name: "Split Reveal",
+      category: "Before & After",
+      description: "Shared viewport with smooth animated clipping mask, optional handle, and Before/After labels.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 120,
+      compatibility: { kind: "composition", allowedTrackTypes: ["motion"] },
+      mediaSlots: [
+        { key: "beforeMedia", label: "Before Source", accept: "any", description: "Original image or video source" },
+        { key: "afterMedia", label: "After Source", accept: "any", description: "Transformed image or video source" }
+      ],
+      previewConfig: { posterFrameRatio: 0.5, durationSeconds: 4, backgroundStyle: "media" },
+      parameterSchema: [
+        { key: "title", label: "Optional Title", section: "content", type: "text" },
+        ...buildMediaTransformFields("before"),
+        ...buildMediaTransformFields("after"),
+        ...buildLabelFields(true),
+        {
+          key: "orientation",
+          label: "Orientation",
+          section: "content",
+          type: "select",
+          options: [
+            { label: "Vertical Divider", value: "vertical" },
+            { label: "Horizontal Divider", value: "horizontal" }
+          ]
+        },
+        { key: "showHandle", label: "Show Handle", section: "appearance", type: "boolean" },
+        {
+          key: "handleShape",
+          label: "Handle Shape",
+          section: "appearance",
+          type: "select",
+          showWhen: { key: "showHandle", equals: true },
+          options: [
+            { label: "Circle", value: "circle" },
+            { label: "Square", value: "square" },
+            { label: "Pill", value: "pill" }
+          ]
+        },
+        {
+          key: "handleSize",
+          label: "Handle Size",
+          section: "appearance",
+          type: "slider",
+          min: 20,
+          max: 80,
+          step: 2,
+          unit: "px",
+          showWhen: { key: "showHandle", equals: true }
+        },
+        { key: "handleColor", label: "Handle Color", section: "appearance", type: "color", showWhen: { key: "showHandle", equals: true } },
+        { key: "handleIconColor", label: "Handle Icon Color", section: "appearance", type: "color", showWhen: { key: "showHandle", equals: true } },
+        { key: "dividerThickness", label: "Divider Thickness", section: "appearance", type: "slider", min: 0, max: 14, step: 0.5, unit: "px" },
+        { key: "dividerColor", label: "Divider Color", section: "appearance", type: "color" },
+        { key: "dividerOpacity", label: "Divider Opacity", section: "appearance", type: "slider", min: 0, max: 1, step: 0.05 },
+        { key: "startPct", label: "Start Reveal", section: "animation", type: "slider", min: 0, max: 100, step: 1, unit: "%" },
+        { key: "endPct", label: "End Reveal", section: "animation", type: "slider", min: 0, max: 100, step: 1, unit: "%" },
+        { key: "dividerPosition", label: "Divider Offset", section: "animation", type: "slider", min: -30, max: 30, step: 1, unit: "%" },
+        { key: "backAndForth", label: "Back-and-Forth Sweep", section: "animation", type: "boolean" },
+        ...buildTransformFields2(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        title: "",
+        ...BEFORE_AFTER_MEDIA_DEFAULTS,
+        ...BEFORE_AFTER_LABEL_DEFAULTS,
+        orientation: "vertical",
+        showHandle: true,
+        handleShape: "circle",
+        handleSize: 42,
+        handleColor: "#ffffff",
+        handleIconColor: "#1b1228",
+        dividerThickness: 3,
+        dividerColor: "#ffffff",
+        dividerOpacity: 0.95,
+        startPct: 12,
+        endPct: 88,
+        dividerPosition: 0,
+        backAndForth: true,
+        ...commonTransformDefaults,
+        widthPct: 92,
+        heightPct: 84,
+        ...commonAppearanceDefaults,
+        accentColor: "#7c6bf5",
+        borderColor: "#a490c2",
+        borderWidth: 1,
+        cornerRadius: 16,
+        ...commonTypographyDefaults,
+        fontSize: 22,
+        letterSpacing: 1.4,
+        textTransform: "uppercase",
+        ...commonAnimationDefaults,
+        totalDuration: 4,
+        entranceDuration: 0.45,
+        holdDuration: 0.4,
+        exitDuration: 0.45,
+        direction: "center",
+        easing: "easeInOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 02 — Diagonal Reveal (3s / 90f) ────────────────────────────────
+    {
+      id: "ba-diagonal-reveal",
+      name: "Diagonal Reveal",
+      category: "Before & After",
+      description: "Clean editorial diagonal clipping mask with optional accent edge, feathering, and motion blur.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 90,
+      compatibility: { kind: "composition", allowedTrackTypes: ["motion"] },
+      mediaSlots: [
+        { key: "beforeMedia", label: "Before Source", accept: "any" },
+        { key: "afterMedia", label: "After Source", accept: "any" }
+      ],
+      previewConfig: { posterFrameRatio: 0.5, durationSeconds: 3, backgroundStyle: "media" },
+      parameterSchema: [
+        { key: "title", label: "Optional Title", section: "content", type: "text" },
+        ...buildMediaTransformFields("before"),
+        ...buildMediaTransformFields("after"),
+        ...buildLabelFields(true),
+        {
+          key: "revealDirection",
+          label: "Reveal Direction",
+          section: "animation",
+          type: "select",
+          options: [
+            { label: "Left \u2192 Right", value: "ltr" },
+            { label: "Right \u2192 Left", value: "rtl" }
+          ]
+        },
+        { key: "diagonalAngle", label: "Diagonal Angle", section: "appearance", type: "slider", min: -55, max: 55, step: 1, unit: "\xB0" },
+        { key: "dividerWidth", label: "Accent Line Width", section: "appearance", type: "slider", min: 0, max: 14, step: 0.5, unit: "px" },
+        { key: "dividerColor", label: "Accent Line Color", section: "appearance", type: "color" },
+        { key: "dividerOpacity", label: "Accent Line Opacity", section: "appearance", type: "slider", min: 0, max: 1, step: 0.05 },
+        { key: "edgeFeather", label: "Edge Feathering", section: "appearance", type: "slider", min: 0, max: 20, step: 0.5, unit: "%" },
+        { key: "motionBlur", label: "Motion Blur", section: "animation", type: "slider", min: 0, max: 16, step: 0.5, unit: "px" },
+        { key: "startPct", label: "Start Reveal", section: "animation", type: "slider", min: -20, max: 100, step: 1, unit: "%" },
+        { key: "endPct", label: "End Reveal", section: "animation", type: "slider", min: 0, max: 120, step: 1, unit: "%" },
+        ...buildTransformFields2(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        title: "",
+        ...BEFORE_AFTER_MEDIA_DEFAULTS,
+        ...BEFORE_AFTER_LABEL_DEFAULTS,
+        beforeLabel: "RAW",
+        afterLabel: "GRADED",
+        revealDirection: "ltr",
+        diagonalAngle: 18,
+        dividerWidth: 3,
+        dividerColor: "#ffffff",
+        dividerOpacity: 0.92,
+        edgeFeather: 0,
+        motionBlur: 0,
+        startPct: 8,
+        endPct: 92,
+        ...commonTransformDefaults,
+        widthPct: 92,
+        heightPct: 84,
+        ...commonAppearanceDefaults,
+        accentColor: "#7b61ff",
+        borderWidth: 1,
+        cornerRadius: 16,
+        ...commonTypographyDefaults,
+        fontSize: 21,
+        letterSpacing: 1.6,
+        textTransform: "uppercase",
+        ...commonAnimationDefaults,
+        totalDuration: 3,
+        entranceDuration: 0.35,
+        holdDuration: 0.35,
+        exitDuration: 0.35,
+        direction: "center",
+        easing: "easeInOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 03 — Circular Reveal (3.5s / 105f) ─────────────────────────────
+    {
+      id: "ba-circular-reveal",
+      name: "Circular Reveal",
+      category: "Before & After",
+      description: "Expanding circle, ellipse, or rounded-rect mask supporting full reveals and magnifying windows.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 105,
+      compatibility: { kind: "composition", allowedTrackTypes: ["motion"] },
+      mediaSlots: [
+        { key: "beforeMedia", label: "Before Source", accept: "any" },
+        { key: "afterMedia", label: "After Source", accept: "any" }
+      ],
+      previewConfig: { posterFrameRatio: 0.5, durationSeconds: 3.5, backgroundStyle: "media" },
+      parameterSchema: [
+        ...buildMediaTransformFields("before"),
+        ...buildMediaTransformFields("after"),
+        ...buildLabelFields(true),
+        {
+          key: "shape",
+          label: "Mask Shape",
+          section: "appearance",
+          type: "select",
+          options: [
+            { label: "Circle", value: "circle" },
+            { label: "Ellipse", value: "ellipse" },
+            { label: "Rounded Rectangle", value: "roundedRect" }
+          ]
+        },
+        { key: "originX", label: "Mask Origin X", section: "transform", type: "slider", min: 0, max: 100, step: 1, unit: "%" },
+        { key: "originY", label: "Mask Origin Y", section: "transform", type: "slider", min: 0, max: 100, step: 1, unit: "%" },
+        { key: "initialRadius", label: "Initial Radius", section: "animation", type: "slider", min: 0, max: 120, step: 1, unit: "%" },
+        { key: "finalRadius", label: "Final Radius", section: "animation", type: "slider", min: 5, max: 140, step: 1, unit: "%" },
+        { key: "circleBorderWidth", label: "Mask Border Width", section: "appearance", type: "slider", min: 0, max: 14, step: 0.5, unit: "px" },
+        { key: "circleBorderColor", label: "Mask Border Color", section: "appearance", type: "color" },
+        { key: "edgeSoftness", label: "Edge Softness", section: "appearance", type: "slider", min: 0, max: 35, step: 0.5, unit: "%" },
+        { key: "invertMask", label: "Invert Mask", section: "appearance", type: "boolean" },
+        {
+          key: "magnification",
+          label: "Magnification",
+          section: "transform",
+          type: "slider",
+          min: 1,
+          max: 2.5,
+          step: 0.05,
+          unit: "\xD7",
+          description: "Zoom factor inside the revealing window for loupe comparisons"
+        },
+        ...buildTransformFields2(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        ...BEFORE_AFTER_MEDIA_DEFAULTS,
+        ...BEFORE_AFTER_LABEL_DEFAULTS,
+        shape: "circle",
+        originX: 50,
+        originY: 50,
+        initialRadius: 14,
+        finalRadius: 96,
+        circleBorderWidth: 3,
+        circleBorderColor: "#ffffff",
+        edgeSoftness: 0,
+        invertMask: false,
+        magnification: 1,
+        ...commonTransformDefaults,
+        widthPct: 92,
+        heightPct: 84,
+        ...commonAppearanceDefaults,
+        accentColor: "#a490c2",
+        borderWidth: 1,
+        cornerRadius: 16,
+        ...commonTypographyDefaults,
+        fontSize: 21,
+        letterSpacing: 1.4,
+        textTransform: "uppercase",
+        ...commonAnimationDefaults,
+        totalDuration: 3.5,
+        entranceDuration: 0.35,
+        holdDuration: 0.45,
+        exitDuration: 0.35,
+        direction: "center",
+        easing: "easeInOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 04 — Floating Comparison Cards (5s / 150f) ─────────────────────
+    {
+      id: "ba-floating-cards",
+      name: "Floating Comparison Cards",
+      category: "Before & After",
+      description: "Two independent rounded cards animating in with stagger and overshoot over a configurable canvas.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 150,
+      compatibility: { kind: "composition", allowedTrackTypes: ["motion"] },
+      mediaSlots: [
+        { key: "beforeMedia", label: "Before Source", accept: "any" },
+        { key: "afterMedia", label: "After Source", accept: "any" }
+      ],
+      previewConfig: { posterFrameRatio: 0.56, durationSeconds: 5, backgroundStyle: "dark" },
+      parameterSchema: [
+        { key: "title", label: "Optional Header", section: "content", type: "text" },
+        ...buildMediaTransformFields("before"),
+        ...buildMediaTransformFields("after"),
+        ...buildLabelFields(false),
+        {
+          key: "arrangement",
+          label: "Card Arrangement",
+          section: "transform",
+          type: "select",
+          options: [
+            { label: "Side by Side (Horizontal)", value: "horizontal" },
+            { label: "Stacked (Vertical)", value: "vertical" }
+          ]
+        },
+        { key: "cardWidthPct", label: "Card Width", section: "transform", type: "slider", min: 25, max: 94, step: 1, unit: "%" },
+        { key: "cardHeightPct", label: "Card Height", section: "transform", type: "slider", min: 25, max: 92, step: 1, unit: "%" },
+        { key: "cardGap", label: "Card Gap", section: "transform", type: "slider", min: 0, max: 80, step: 2, unit: "px" },
+        { key: "cardRotation", label: "Card Tilt Rotation", section: "transform", type: "slider", min: -16, max: 16, step: 0.5, unit: "\xB0" },
+        {
+          key: "entranceDirection",
+          label: "Card Entrance Direction",
+          section: "animation",
+          type: "select",
+          options: [
+            { label: "Slide Up", value: "up" },
+            { label: "Slide Down", value: "down" },
+            { label: "Slide Left", value: "left" },
+            { label: "Slide Right", value: "right" },
+            { label: "Scale Pop", value: "scale" }
+          ]
+        },
+        ...buildTransformFields2(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        title: "",
+        ...BEFORE_AFTER_MEDIA_DEFAULTS,
+        ...BEFORE_AFTER_LABEL_DEFAULTS,
+        labelPosition: "bottom",
+        arrangement: "horizontal",
+        cardWidthPct: 45,
+        cardHeightPct: 76,
+        cardGap: 26,
+        cardRotation: -1.5,
+        entranceDirection: "up",
+        ...commonTransformDefaults,
+        widthPct: 100,
+        heightPct: 100,
+        ...commonAppearanceDefaults,
+        accentColor: "#7c6bf5",
+        bgColor: "#1b1228",
+        bgOpacity: 0.92,
+        borderColor: "#a490c2",
+        borderWidth: 1,
+        cornerRadius: 20,
+        shadowStrength: 0.65,
+        ...commonTypographyDefaults,
+        fontSize: 22,
+        letterSpacing: 1.5,
+        textTransform: "uppercase",
+        ...commonAnimationDefaults,
+        totalDuration: 5,
+        entranceDuration: 0.85,
+        holdDuration: 3.4,
+        exitDuration: 0.75,
+        stagger: 0.22,
+        easing: "overshoot",
+        overshoot: 0.35
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 05 — Scan Reveal (3s / 90f) ────────────────────────────────────
+    {
+      id: "ba-scan-reveal",
+      name: "Scan Reveal",
+      category: "Before & After",
+      description: "Clean horizontal or vertical scanning line with soft highlight, pass count, and optional subtle grid.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 90,
+      compatibility: { kind: "composition", allowedTrackTypes: ["motion"] },
+      mediaSlots: [
+        { key: "beforeMedia", label: "Before Source", accept: "any" },
+        { key: "afterMedia", label: "After Source", accept: "any" }
+      ],
+      previewConfig: { posterFrameRatio: 0.5, durationSeconds: 3, backgroundStyle: "media" },
+      parameterSchema: [
+        ...buildMediaTransformFields("before"),
+        ...buildMediaTransformFields("after"),
+        ...buildLabelFields(true),
+        {
+          key: "scanDirection",
+          label: "Scan Direction",
+          section: "animation",
+          type: "select",
+          options: [
+            { label: "Left \u2192 Right", value: "left-right" },
+            { label: "Right \u2192 Left", value: "right-left" },
+            { label: "Top \u2192 Bottom", value: "top-bottom" },
+            { label: "Bottom \u2192 Top", value: "bottom-top" }
+          ]
+        },
+        { key: "scanLineWidth", label: "Scan Line Width", section: "appearance", type: "slider", min: 1, max: 14, step: 0.5, unit: "px" },
+        { key: "scanLineColor", label: "Scan Line Color", section: "appearance", type: "color" },
+        { key: "glowColor", label: "Highlight Glow Color", section: "appearance", type: "color" },
+        { key: "glowIntensity", label: "Glow Intensity", section: "appearance", type: "slider", min: 0, max: 1, step: 0.05 },
+        { key: "edgeSoftness", label: "Edge Softness", section: "appearance", type: "slider", min: 0, max: 25, step: 0.5, unit: "%" },
+        { key: "scanSpeed", label: "Scan Speed", section: "animation", type: "slider", min: 0.5, max: 2.5, step: 0.1, unit: "\xD7" },
+        { key: "scanPasses", label: "Scan Passes", section: "animation", type: "slider", min: 1, max: 4, step: 1 },
+        { key: "showGridOverlay", label: "Subtle Grid Overlay", section: "appearance", type: "boolean" },
+        {
+          key: "gridOpacity",
+          label: "Grid Opacity",
+          section: "appearance",
+          type: "slider",
+          min: 0.02,
+          max: 0.5,
+          step: 0.02,
+          showWhen: { key: "showGridOverlay", equals: true }
+        },
+        ...buildTransformFields2(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        ...BEFORE_AFTER_MEDIA_DEFAULTS,
+        ...BEFORE_AFTER_LABEL_DEFAULTS,
+        scanDirection: "left-right",
+        scanLineWidth: 3,
+        scanLineColor: "#ffffff",
+        glowColor: "#a490c2",
+        glowIntensity: 0.42,
+        edgeSoftness: 5,
+        scanSpeed: 1,
+        scanPasses: 1,
+        showGridOverlay: false,
+        gridOpacity: 0.14,
+        ...commonTransformDefaults,
+        widthPct: 92,
+        heightPct: 84,
+        ...commonAppearanceDefaults,
+        accentColor: "#a490c2",
+        borderWidth: 1,
+        cornerRadius: 16,
+        ...commonTypographyDefaults,
+        fontSize: 21,
+        letterSpacing: 1.4,
+        textTransform: "uppercase",
+        ...commonAnimationDefaults,
+        totalDuration: 3,
+        entranceDuration: 0.3,
+        holdDuration: 0.3,
+        exitDuration: 0.3,
+        direction: "center",
+        easing: "easeInOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 06 — Transformation (4s / 120f) ────────────────────────────────
+    {
+      id: "ba-transformation",
+      name: "Transformation",
+      category: "Before & After",
+      description: "Full-frame Before to After blend with crossfade, subtle blur, zoom, and animated label swap.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 120,
+      compatibility: { kind: "composition", allowedTrackTypes: ["motion"] },
+      mediaSlots: [
+        { key: "beforeMedia", label: "Before Source", accept: "any" },
+        { key: "afterMedia", label: "After Source", accept: "any" }
+      ],
+      previewConfig: { posterFrameRatio: 0.5, durationSeconds: 4, backgroundStyle: "media" },
+      parameterSchema: [
+        ...buildMediaTransformFields("before"),
+        ...buildMediaTransformFields("after"),
+        ...buildLabelFields(true),
+        {
+          key: "labelAnimation",
+          label: "Label Animation",
+          section: "animation",
+          type: "select",
+          options: [
+            { label: "Slide Swap", value: "slide" },
+            { label: "Fade Only", value: "fade" },
+            { label: "Scale Swap", value: "scale" }
+          ]
+        },
+        { key: "crossfadeDuration", label: "Crossfade Duration", section: "animation", type: "slider", min: 0.2, max: 3, step: 0.05, unit: "s" },
+        { key: "transitionMidpoint", label: "Transition Midpoint", section: "animation", type: "slider", min: 0.15, max: 0.85, step: 0.02 },
+        { key: "blurIntensity", label: "Transition Blur", section: "appearance", type: "slider", min: 0, max: 28, step: 1, unit: "px" },
+        { key: "zoomAmount", label: "Transition Zoom", section: "transform", type: "slider", min: 1, max: 1.45, step: 0.01, unit: "\xD7" },
+        { key: "flashEnabled", label: "Background Flash", section: "appearance", type: "boolean" },
+        {
+          key: "flashColor",
+          label: "Flash Color",
+          section: "appearance",
+          type: "color",
+          showWhen: { key: "flashEnabled", equals: true }
+        },
+        {
+          key: "flashIntensity",
+          label: "Flash Intensity",
+          section: "appearance",
+          type: "slider",
+          min: 0,
+          max: 1,
+          step: 0.05,
+          showWhen: { key: "flashEnabled", equals: true }
+        },
+        ...buildTransformFields2(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        ...BEFORE_AFTER_MEDIA_DEFAULTS,
+        ...BEFORE_AFTER_LABEL_DEFAULTS,
+        labelAnimation: "slide",
+        crossfadeDuration: 1.1,
+        transitionMidpoint: 0.5,
+        blurIntensity: 10,
+        zoomAmount: 1.08,
+        flashEnabled: false,
+        flashColor: "#ffffff",
+        flashIntensity: 0.45,
+        ...commonTransformDefaults,
+        widthPct: 92,
+        heightPct: 84,
+        ...commonAppearanceDefaults,
+        accentColor: "#7c6bf5",
+        borderWidth: 1,
+        cornerRadius: 16,
+        ...commonTypographyDefaults,
+        fontSize: 22,
+        letterSpacing: 1.4,
+        textTransform: "uppercase",
+        ...commonAnimationDefaults,
+        totalDuration: 4,
+        entranceDuration: 0.4,
+        holdDuration: 0.5,
+        exitDuration: 0.4,
+        direction: "center",
+        easing: "easeInOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    }
+  ];
+}
+
+// src/presets/calloutDefinitions.ts
+var CALLOUT_EASING_OPTIONS = [
+  { label: "Linear", value: "linear" },
+  { label: "Ease Out Cubic", value: "easeOutCubic" },
+  { label: "Ease In Out Cubic", value: "easeInOutCubic" },
+  { label: "Ease Out", value: "easeOut" },
+  { label: "Overshoot", value: "overshoot" },
+  { label: "Spring", value: "spring" },
+  { label: "Bounce", value: "bounce" }
+];
+function createCalloutPresets(shared) {
+  const {
+    buildAppearanceFields: buildAppearanceFields2,
+    commonAppearanceDefaults,
+    buildTypographyFields: buildTypographyFields2,
+    commonTypographyDefaults,
+    buildAnimationFields: buildAnimationFields2,
+    commonAnimationDefaults
+  } = shared;
+  const baseOverlayTransform = () => [
+    { key: "scale", label: "Global Scale", section: "transform", type: "slider", min: 0.4, max: 2, step: 0.02, unit: "\xD7" },
+    { key: "opacity", label: "Opacity", section: "transform", type: "slider", min: 0, max: 1, step: 0.02 }
+  ];
+  return [
+    // ── Preset 01 — Connected Line Callout (4s / 120f) ────────────────────────
+    {
+      id: "callout-connected-line",
+      name: "Connected Line Callout",
+      category: "Animated Callouts",
+      description: "Anchor dot, animated straight/elbow/curved connector, and clean masked title + description.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 120,
+      compatibility: { kind: "overlay", allowedTrackTypes: ["motion"] },
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.56, durationSeconds: 4, backgroundStyle: "media" },
+      parameterSchema: [
+        { key: "title", label: "Title", section: "content", type: "text" },
+        { key: "description", label: "Description", section: "content", type: "textarea" },
+        { key: "anchorX", label: "Anchor X", section: "transform", type: "slider", min: 4, max: 96, step: 0.5, unit: "%" },
+        { key: "anchorY", label: "Anchor Y", section: "transform", type: "slider", min: 4, max: 96, step: 0.5, unit: "%" },
+        { key: "labelX", label: "Label X", section: "transform", type: "slider", min: 4, max: 96, step: 0.5, unit: "%" },
+        { key: "labelY", label: "Label Y", section: "transform", type: "slider", min: 4, max: 96, step: 0.5, unit: "%" },
+        {
+          key: "connectorStyle",
+          label: "Connector Style",
+          section: "appearance",
+          type: "select",
+          options: [
+            { label: "Elbow (Orthogonal)", value: "elbow" },
+            { label: "Straight", value: "straight" },
+            { label: "Curved", value: "curved" }
+          ]
+        },
+        { key: "lineThickness", label: "Line Thickness", section: "appearance", type: "slider", min: 1, max: 10, step: 0.5, unit: "px" },
+        { key: "lineColor", label: "Line Color", section: "appearance", type: "color" },
+        {
+          key: "dashPattern",
+          label: "Dash Pattern",
+          section: "appearance",
+          type: "select",
+          options: [
+            { label: "Solid", value: "solid" },
+            { label: "Dashed", value: "dashed" },
+            { label: "Dotted", value: "dotted" }
+          ]
+        },
+        {
+          key: "anchorShape",
+          label: "Anchor Shape",
+          section: "appearance",
+          type: "select",
+          options: [
+            { label: "Circle", value: "circle" },
+            { label: "Ring", value: "ring" },
+            { label: "Diamond", value: "diamond" },
+            { label: "Square", value: "square" }
+          ]
+        },
+        { key: "anchorSize", label: "Anchor Size", section: "appearance", type: "slider", min: 6, max: 32, step: 1, unit: "px" },
+        { key: "showLabelBg", label: "Label Background", section: "appearance", type: "boolean" },
+        { key: "textSpacing", label: "Text Spacing", section: "typography", type: "slider", min: 0, max: 20, step: 1, unit: "px" },
+        { key: "drawDuration", label: "Line Draw Duration", section: "animation", type: "slider", min: 0.15, max: 2, step: 0.05, unit: "s" },
+        {
+          key: "entranceSequence",
+          label: "Entrance Sequence",
+          section: "animation",
+          type: "select",
+          options: [
+            { label: "Dot \u2192 Line \u2192 Text", value: "sequential" },
+            { label: "Line & Text Together", value: "overlap" }
+          ]
+        },
+        ...baseOverlayTransform(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        title: "Key Feature Detail",
+        description: "Clean precision highlight with vector leader line.",
+        anchorX: 30,
+        anchorY: 58,
+        labelX: 62,
+        labelY: 28,
+        connectorStyle: "elbow",
+        lineThickness: 2.5,
+        lineColor: "#ffffff",
+        dashPattern: "solid",
+        anchorShape: "ring",
+        anchorSize: 14,
+        showLabelBg: true,
+        textSpacing: 4,
+        drawDuration: 0.65,
+        entranceSequence: "sequential",
+        scale: 1,
+        opacity: 1,
+        ...commonAppearanceDefaults,
+        accentColor: "#7c6bf5",
+        bgColor: "#0f172a",
+        bgOpacity: 0.78,
+        borderColor: "#ffffff",
+        borderWidth: 1,
+        cornerRadius: 8,
+        backdropBlur: 10,
+        shadowStrength: 0.4,
+        ...commonTypographyDefaults,
+        fontSize: 24,
+        fontWeight: "700",
+        letterSpacing: -0.2,
+        textColor: "#f8fafc",
+        ...commonAnimationDefaults,
+        totalDuration: 4,
+        entranceDuration: 0.75,
+        holdDuration: 2.75,
+        exitDuration: 0.5,
+        easing: "easeOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 02 — Hand-Drawn Arrow (2.5s / 75f) ─────────────────────────────
+    {
+      id: "callout-hand-drawn-arrow",
+      name: "Hand-Drawn Arrow",
+      category: "Animated Callouts",
+      description: "Progressive stroke-reveal arrow supporting geometric curves and organic hand-drawn styles.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 75,
+      compatibility: { kind: "overlay", allowedTrackTypes: ["motion"] },
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.62, durationSeconds: 2.5, backgroundStyle: "media" },
+      parameterSchema: [
+        { key: "labelText", label: "Optional Label", section: "content", type: "text" },
+        { key: "startX", label: "Start X", section: "transform", type: "slider", min: 2, max: 98, step: 0.5, unit: "%" },
+        { key: "startY", label: "Start Y", section: "transform", type: "slider", min: 2, max: 98, step: 0.5, unit: "%" },
+        { key: "ctrlX", label: "Curve Control X", section: "transform", type: "slider", min: 2, max: 98, step: 0.5, unit: "%" },
+        { key: "ctrlY", label: "Curve Control Y", section: "transform", type: "slider", min: 2, max: 98, step: 0.5, unit: "%" },
+        { key: "endX", label: "End X", section: "transform", type: "slider", min: 2, max: 98, step: 0.5, unit: "%" },
+        { key: "endY", label: "End Y", section: "transform", type: "slider", min: 2, max: 98, step: 0.5, unit: "%" },
+        {
+          key: "arrowStyle",
+          label: "Arrowhead Style",
+          section: "appearance",
+          type: "select",
+          options: [
+            { label: "Open Chevron", value: "open" },
+            { label: "Filled Triangle", value: "triangle" },
+            { label: "Sketch Double", value: "sketch" },
+            { label: "Circle Tip", value: "dot" }
+          ]
+        },
+        { key: "arrowSize", label: "Arrowhead Size", section: "appearance", type: "slider", min: 10, max: 44, step: 1, unit: "px" },
+        { key: "strokeWidth", label: "Stroke Width", section: "appearance", type: "slider", min: 1.5, max: 14, step: 0.5, unit: "px" },
+        { key: "strokeColor", label: "Stroke Color", section: "appearance", type: "color" },
+        { key: "roughness", label: "Hand-Drawn Roughness", section: "appearance", type: "slider", min: 0, max: 1, step: 0.05 },
+        { key: "enableBounce", label: "Bounce After Draw", section: "animation", type: "boolean" },
+        { key: "drawDuration", label: "Draw Duration", section: "animation", type: "slider", min: 0.15, max: 2, step: 0.05, unit: "s" },
+        {
+          key: "loopBehavior",
+          label: "Loop Behavior",
+          section: "animation",
+          type: "select",
+          options: [
+            { label: "Play Once", value: "none" },
+            { label: "Repeat Draw", value: "repeat" },
+            { label: "Subtle Pulse", value: "pulse" }
+          ]
+        },
+        ...baseOverlayTransform(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        labelText: "",
+        startX: 20,
+        startY: 28,
+        ctrlX: 38,
+        ctrlY: 16,
+        endX: 58,
+        endY: 56,
+        arrowStyle: "open",
+        arrowSize: 22,
+        strokeWidth: 4,
+        strokeColor: "#fbbf24",
+        roughness: 0.45,
+        enableBounce: true,
+        drawDuration: 0.75,
+        loopBehavior: "none",
+        scale: 1,
+        opacity: 1,
+        ...commonAppearanceDefaults,
+        accentColor: "#fbbf24",
+        shadowStrength: 0.45,
+        ...commonTypographyDefaults,
+        ...commonAnimationDefaults,
+        totalDuration: 2.5,
+        entranceDuration: 0.75,
+        holdDuration: 1.3,
+        exitDuration: 0.45,
+        easing: "easeOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 03 — Pulse Marker (4s / 120f) ──────────────────────────────────
+    {
+      id: "callout-pulse-marker",
+      name: "Pulse Marker",
+      category: "Animated Callouts",
+      description: "Clean target dot emitting concentric expanding rings with optional side label.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 120,
+      compatibility: { kind: "overlay", allowedTrackTypes: ["motion"] },
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.45, durationSeconds: 4, backgroundStyle: "media" },
+      parameterSchema: [
+        { key: "showLabel", label: "Show Label", section: "content", type: "boolean" },
+        { key: "labelText", label: "Label Text", section: "content", type: "text", showWhen: { key: "showLabel", equals: true } },
+        {
+          key: "labelSide",
+          label: "Label Position",
+          section: "content",
+          type: "select",
+          showWhen: { key: "showLabel", equals: true },
+          options: [
+            { label: "Right", value: "right" },
+            { label: "Left", value: "left" },
+            { label: "Top", value: "top" },
+            { label: "Bottom", value: "bottom" }
+          ]
+        },
+        { key: "targetX", label: "Target X", section: "transform", type: "slider", min: 4, max: 96, step: 0.5, unit: "%" },
+        { key: "targetY", label: "Target Y", section: "transform", type: "slider", min: 4, max: 96, step: 0.5, unit: "%" },
+        { key: "dotSize", label: "Dot Size", section: "appearance", type: "slider", min: 6, max: 32, step: 1, unit: "px" },
+        { key: "ringCount", label: "Ring Count", section: "appearance", type: "slider", min: 1, max: 5, step: 1 },
+        { key: "ringWidth", label: "Ring Width", section: "appearance", type: "slider", min: 1, max: 8, step: 0.5, unit: "px" },
+        { key: "expansionRadius", label: "Expansion Radius", section: "appearance", type: "slider", min: 24, max: 180, step: 4, unit: "px" },
+        { key: "dotColor", label: "Dot Color", section: "appearance", type: "color" },
+        { key: "ringColor", label: "Ring Color", section: "appearance", type: "color" },
+        { key: "pulseOpacity", label: "Pulse Opacity", section: "appearance", type: "slider", min: 0.1, max: 1, step: 0.05 },
+        { key: "pulseFrequency", label: "Pulse Frequency", section: "animation", type: "slider", min: 0.3, max: 2.5, step: 0.1, unit: "Hz" },
+        { key: "pulseEasing", label: "Pulse Easing", section: "animation", type: "select", options: CALLOUT_EASING_OPTIONS },
+        { key: "loopCount", label: "Loop Count (0 = \u221E)", section: "animation", type: "slider", min: 0, max: 8, step: 1 },
+        ...baseOverlayTransform(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        showLabel: true,
+        labelText: "TAP HERE",
+        labelSide: "right",
+        targetX: 50,
+        targetY: 50,
+        dotSize: 14,
+        ringCount: 3,
+        ringWidth: 2.5,
+        expansionRadius: 68,
+        dotColor: "#ffffff",
+        ringColor: "#38bdf8",
+        pulseOpacity: 0.85,
+        pulseFrequency: 0.9,
+        pulseEasing: "easeOutCubic",
+        loopCount: 0,
+        scale: 1,
+        opacity: 1,
+        ...commonAppearanceDefaults,
+        accentColor: "#38bdf8",
+        bgColor: "#0f172a",
+        bgOpacity: 0.82,
+        cornerRadius: 8,
+        ...commonTypographyDefaults,
+        fontSize: 18,
+        fontWeight: "700",
+        letterSpacing: 1.2,
+        textTransform: "uppercase",
+        ...commonAnimationDefaults,
+        totalDuration: 4,
+        entranceDuration: 0.35,
+        holdDuration: 3.25,
+        exitDuration: 0.4
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 04 — Magnifying Lens (4s / 120f) ───────────────────────────────
+    {
+      id: "callout-magnifying-lens",
+      name: "Magnifying Lens",
+      category: "Animated Callouts",
+      description: "Optical magnified view of the actual underlying video frame with optional leader connector.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 120,
+      compatibility: { kind: "overlay", allowedTrackTypes: ["motion"] },
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.52, durationSeconds: 4, backgroundStyle: "media" },
+      parameterSchema: [
+        { key: "labelText", label: "Optional Label", section: "content", type: "text" },
+        { key: "targetX", label: "Sample Target X", section: "transform", type: "slider", min: 5, max: 95, step: 0.5, unit: "%" },
+        { key: "targetY", label: "Sample Target Y", section: "transform", type: "slider", min: 5, max: 95, step: 0.5, unit: "%" },
+        { key: "lensX", label: "Lens Display X", section: "transform", type: "slider", min: 8, max: 92, step: 0.5, unit: "%" },
+        { key: "lensY", label: "Lens Display Y", section: "transform", type: "slider", min: 8, max: 92, step: 0.5, unit: "%" },
+        { key: "magnification", label: "Magnification", section: "transform", type: "slider", min: 1.2, max: 4, step: 0.1, unit: "\xD7" },
+        { key: "lensSize", label: "Lens Size", section: "transform", type: "slider", min: 90, max: 360, step: 4, unit: "px" },
+        {
+          key: "lensShape",
+          label: "Lens Shape",
+          section: "appearance",
+          type: "select",
+          options: [
+            { label: "Circle", value: "circle" },
+            { label: "Rounded Square", value: "roundedRect" }
+          ]
+        },
+        { key: "lensBorderWidth", label: "Border Width", section: "appearance", type: "slider", min: 0, max: 12, step: 0.5, unit: "px" },
+        { key: "lensBorderColor", label: "Border Color", section: "appearance", type: "color" },
+        { key: "showConnector", label: "Show Connector Line", section: "appearance", type: "boolean" },
+        { key: "bgDimOpacity", label: "Background Dimming", section: "appearance", type: "slider", min: 0, max: 0.8, step: 0.05 },
+        ...baseOverlayTransform(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        labelText: "2.2\xD7 DETAIL",
+        targetX: 38,
+        targetY: 66,
+        lensX: 66,
+        lensY: 36,
+        magnification: 2.2,
+        lensSize: 196,
+        lensShape: "circle",
+        lensBorderWidth: 3.5,
+        lensBorderColor: "#ffffff",
+        showConnector: true,
+        bgDimOpacity: 0.28,
+        scale: 1,
+        opacity: 1,
+        ...commonAppearanceDefaults,
+        accentColor: "#7c6bf5",
+        bgColor: "#0f172a",
+        bgOpacity: 0.78,
+        cornerRadius: 22,
+        shadowStrength: 0.75,
+        ...commonTypographyDefaults,
+        fontSize: 15,
+        fontWeight: "700",
+        letterSpacing: 1.4,
+        textTransform: "uppercase",
+        ...commonAnimationDefaults,
+        totalDuration: 4,
+        entranceDuration: 0.55,
+        holdDuration: 2.95,
+        exitDuration: 0.5,
+        easing: "overshoot",
+        overshoot: 0.28
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 05 — Spotlight Highlight (4s / 120f) ───────────────────────────
+    {
+      id: "callout-spotlight-highlight",
+      name: "Spotlight Highlight",
+      category: "Animated Callouts",
+      description: "Dims the underlying video outside a feathered rectangular, circular, or elliptical spotlight.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 120,
+      compatibility: { kind: "overlay", allowedTrackTypes: ["motion"] },
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.52, durationSeconds: 4, backgroundStyle: "media" },
+      parameterSchema: [
+        { key: "labelText", label: "Explanatory Label", section: "content", type: "text" },
+        {
+          key: "labelPlacement",
+          label: "Label Placement",
+          section: "content",
+          type: "select",
+          options: [
+            { label: "Below Spotlight", value: "bottom" },
+            { label: "Above Spotlight", value: "top" },
+            { label: "Hidden", value: "hidden" }
+          ]
+        },
+        { key: "focusX", label: "Focus X", section: "transform", type: "slider", min: 5, max: 95, step: 0.5, unit: "%" },
+        { key: "focusY", label: "Focus Y", section: "transform", type: "slider", min: 5, max: 95, step: 0.5, unit: "%" },
+        { key: "focusWidth", label: "Focus Width", section: "transform", type: "slider", min: 8, max: 85, step: 1, unit: "%" },
+        { key: "focusHeight", label: "Focus Height", section: "transform", type: "slider", min: 8, max: 85, step: 1, unit: "%" },
+        {
+          key: "shape",
+          label: "Spotlight Shape",
+          section: "appearance",
+          type: "select",
+          options: [
+            { label: "Rounded Rectangle", value: "rect" },
+            { label: "Circle", value: "circle" },
+            { label: "Ellipse", value: "ellipse" }
+          ]
+        },
+        { key: "spotCornerRadius", label: "Corner Radius", section: "appearance", type: "slider", min: 0, max: 64, step: 1, unit: "px" },
+        { key: "overlayColor", label: "Overlay Color", section: "appearance", type: "color" },
+        { key: "overlayOpacity", label: "Overlay Opacity", section: "appearance", type: "slider", min: 0.1, max: 0.92, step: 0.02 },
+        { key: "feather", label: "Mask Feathering", section: "appearance", type: "slider", min: 0, max: 32, step: 1, unit: "px" },
+        { key: "bgBlur", label: "Background Blur", section: "appearance", type: "slider", min: 0, max: 20, step: 1, unit: "px" },
+        { key: "spotBorderWidth", label: "Border Width", section: "appearance", type: "slider", min: 0, max: 8, step: 0.5, unit: "px" },
+        { key: "spotBorderColor", label: "Border Color", section: "appearance", type: "color" },
+        ...baseOverlayTransform(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        labelText: "Focus Area",
+        labelPlacement: "bottom",
+        focusX: 44,
+        focusY: 56,
+        focusWidth: 32,
+        focusHeight: 34,
+        shape: "rect",
+        spotCornerRadius: 16,
+        overlayColor: "#07090f",
+        overlayOpacity: 0.68,
+        feather: 0,
+        bgBlur: 0,
+        spotBorderWidth: 2,
+        spotBorderColor: "#ffffff",
+        scale: 1,
+        opacity: 1,
+        ...commonAppearanceDefaults,
+        accentColor: "#7c6bf5",
+        bgColor: "#0f172a",
+        bgOpacity: 0.85,
+        cornerRadius: 8,
+        ...commonTypographyDefaults,
+        fontSize: 19,
+        fontWeight: "600",
+        letterSpacing: 0.4,
+        ...commonAnimationDefaults,
+        totalDuration: 4,
+        entranceDuration: 0.55,
+        holdDuration: 2.95,
+        exitDuration: 0.5,
+        easing: "easeOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 06 — Numbered Feature Marker (3s / 90f) ────────────────────────
+    {
+      id: "callout-numbered-marker",
+      name: "Numbered Feature Marker",
+      category: "Animated Callouts",
+      description: "Numbered badge scaling in with overshoot followed by optional connector and feature note.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 90,
+      compatibility: { kind: "overlay", allowedTrackTypes: ["motion"] },
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.55, durationSeconds: 3, backgroundStyle: "media" },
+      parameterSchema: [
+        { key: "badgeText", label: "Number / Character", section: "content", type: "text" },
+        { key: "title", label: "Feature Title", section: "content", type: "text" },
+        { key: "description", label: "Description", section: "content", type: "textarea" },
+        { key: "anchorX", label: "Badge X", section: "transform", type: "slider", min: 5, max: 95, step: 0.5, unit: "%" },
+        { key: "anchorY", label: "Badge Y", section: "transform", type: "slider", min: 5, max: 95, step: 0.5, unit: "%" },
+        { key: "labelX", label: "Label X", section: "transform", type: "slider", min: 5, max: 95, step: 0.5, unit: "%" },
+        { key: "labelY", label: "Label Y", section: "transform", type: "slider", min: 5, max: 95, step: 0.5, unit: "%" },
+        {
+          key: "badgeShape",
+          label: "Badge Shape",
+          section: "appearance",
+          type: "select",
+          options: [
+            { label: "Circle", value: "circle" },
+            { label: "Rounded Square", value: "rounded" },
+            { label: "Square", value: "square" },
+            { label: "Diamond", value: "diamond" }
+          ]
+        },
+        { key: "badgeSize", label: "Badge Size", section: "appearance", type: "slider", min: 26, max: 84, step: 2, unit: "px" },
+        { key: "badgeFill", label: "Badge Fill", section: "appearance", type: "color" },
+        { key: "badgeBorderColor", label: "Badge Border Color", section: "appearance", type: "color" },
+        { key: "badgeBorderWidth", label: "Badge Border Width", section: "appearance", type: "slider", min: 0, max: 8, step: 0.5, unit: "px" },
+        { key: "badgeTextColor", label: "Badge Text Color", section: "typography", type: "color" },
+        { key: "showConnector", label: "Show Connector", section: "appearance", type: "boolean" },
+        { key: "connectorColor", label: "Connector Color", section: "appearance", type: "color", showWhen: { key: "showConnector", equals: true } },
+        { key: "staggerDelay", label: "Entrance Stagger", section: "animation", type: "slider", min: 0, max: 0.8, step: 0.05, unit: "s" },
+        { key: "bounceAmount", label: "Bounce Amount", section: "animation", type: "slider", min: 0, max: 1, step: 0.05 },
+        ...baseOverlayTransform(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        badgeText: "1",
+        title: "Primary Control",
+        description: "Quick-access adjustment dial.",
+        anchorX: 30,
+        anchorY: 50,
+        labelX: 54,
+        labelY: 50,
+        badgeShape: "circle",
+        badgeSize: 48,
+        badgeFill: "#4f46e5",
+        badgeBorderColor: "#ffffff",
+        badgeBorderWidth: 2.5,
+        badgeTextColor: "#ffffff",
+        showConnector: true,
+        connectorColor: "#ffffff",
+        staggerDelay: 0.22,
+        bounceAmount: 0.45,
+        scale: 1,
+        opacity: 1,
+        ...commonAppearanceDefaults,
+        accentColor: "#4f46e5",
+        bgColor: "#0f172a",
+        bgOpacity: 0.82,
+        cornerRadius: 10,
+        backdropBlur: 10,
+        ...commonTypographyDefaults,
+        fontSize: 22,
+        fontWeight: "700",
+        ...commonAnimationDefaults,
+        totalDuration: 3,
+        entranceDuration: 0.55,
+        holdDuration: 2,
+        exitDuration: 0.45,
+        easing: "overshoot",
+        overshoot: 0.45
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 07 — Floating Tooltip (4s / 120f) ──────────────────────────────
+    {
+      id: "callout-floating-tooltip",
+      name: "Floating Tooltip",
+      category: "Animated Callouts",
+      description: "Polished tooltip card with pointer triangle, icon, heading, and subtle slide/scale entrance.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 120,
+      compatibility: { kind: "overlay", allowedTrackTypes: ["motion"] },
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.5, durationSeconds: 4, backgroundStyle: "media" },
+      parameterSchema: [
+        { key: "heading", label: "Heading", section: "content", type: "text" },
+        { key: "description", label: "Description", section: "content", type: "textarea" },
+        { key: "iconText", label: "Icon / Emoji / Glyph", section: "content", type: "text" },
+        { key: "iconSize", label: "Icon Size", section: "appearance", type: "slider", min: 14, max: 44, step: 1, unit: "px" },
+        { key: "anchorX", label: "Anchor X", section: "transform", type: "slider", min: 5, max: 95, step: 0.5, unit: "%" },
+        { key: "anchorY", label: "Anchor Y", section: "transform", type: "slider", min: 5, max: 95, step: 0.5, unit: "%" },
+        { key: "tooltipOffsetX", label: "Tooltip Offset X", section: "transform", type: "slider", min: -35, max: 35, step: 1, unit: "%" },
+        { key: "tooltipOffsetY", label: "Tooltip Offset Y", section: "transform", type: "slider", min: -35, max: 35, step: 1, unit: "%" },
+        {
+          key: "pointerDirection",
+          label: "Pointer Direction",
+          section: "appearance",
+          type: "select",
+          options: [
+            { label: "Bottom", value: "bottom" },
+            { label: "Top", value: "top" },
+            { label: "Left", value: "left" },
+            { label: "Right", value: "right" },
+            { label: "None", value: "none" }
+          ]
+        },
+        { key: "cardWidth", label: "Card Width", section: "transform", type: "slider", min: 160, max: 520, step: 8, unit: "px" },
+        { key: "cardPadding", label: "Padding", section: "appearance", type: "slider", min: 8, max: 34, step: 1, unit: "px" },
+        ...baseOverlayTransform(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        heading: "Smart Tip",
+        description: "Hover or click to inspect frame details cleanly.",
+        iconText: "\u2726",
+        iconSize: 22,
+        anchorX: 50,
+        anchorY: 64,
+        tooltipOffsetX: 0,
+        tooltipOffsetY: -18,
+        pointerDirection: "bottom",
+        cardWidth: 280,
+        cardPadding: 16,
+        scale: 1,
+        opacity: 1,
+        ...commonAppearanceDefaults,
+        accentColor: "#6366f1",
+        bgColor: "#131622",
+        bgOpacity: 0.92,
+        borderColor: "#ffffff",
+        borderWidth: 1,
+        cornerRadius: 12,
+        shadowStrength: 0.65,
+        backdropBlur: 14,
+        ...commonTypographyDefaults,
+        fontSize: 20,
+        fontWeight: "700",
+        ...commonAnimationDefaults,
+        totalDuration: 4,
+        entranceDuration: 0.5,
+        holdDuration: 3.05,
+        exitDuration: 0.45,
+        direction: "up",
+        travelDistance: 18,
+        easing: "easeOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 08 — Focus Brackets (3s / 90f) ─────────────────────────────────
+    {
+      id: "callout-focus-brackets",
+      name: "Focus Brackets",
+      category: "Animated Callouts",
+      description: "Four animated corner brackets locking onto a target rectangle with optional scan line and label.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 90,
+      compatibility: { kind: "overlay", allowedTrackTypes: ["motion"] },
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.55, durationSeconds: 3, backgroundStyle: "media" },
+      parameterSchema: [
+        { key: "labelText", label: "Frame Label", section: "content", type: "text" },
+        {
+          key: "labelPlacement",
+          label: "Label Position",
+          section: "content",
+          type: "select",
+          options: [
+            { label: "Above Frame", value: "top" },
+            { label: "Below Frame", value: "bottom" },
+            { label: "Hidden", value: "hidden" }
+          ]
+        },
+        { key: "rectX", label: "Target X", section: "transform", type: "slider", min: 5, max: 95, step: 0.5, unit: "%" },
+        { key: "rectY", label: "Target Y", section: "transform", type: "slider", min: 5, max: 95, step: 0.5, unit: "%" },
+        { key: "rectWidth", label: "Target Width", section: "transform", type: "slider", min: 8, max: 88, step: 1, unit: "%" },
+        { key: "rectHeight", label: "Target Height", section: "transform", type: "slider", min: 8, max: 88, step: 1, unit: "%" },
+        { key: "bracketLength", label: "Bracket Length", section: "appearance", type: "slider", min: 14, max: 84, step: 2, unit: "px" },
+        { key: "bracketThickness", label: "Bracket Thickness", section: "appearance", type: "slider", min: 1.5, max: 12, step: 0.5, unit: "px" },
+        { key: "bracketRadius", label: "Corner Radius", section: "appearance", type: "slider", min: 0, max: 24, step: 1, unit: "px" },
+        { key: "bracketColor", label: "Bracket Color", section: "appearance", type: "color" },
+        { key: "startOffset", label: "Starting Offset", section: "animation", type: "slider", min: 0, max: 120, step: 4, unit: "px" },
+        { key: "showScanLine", label: "Optional Scan Line", section: "appearance", type: "boolean" },
+        { key: "animSpeed", label: "Animation Speed", section: "animation", type: "slider", min: 0.5, max: 2.5, step: 0.1, unit: "\xD7" },
+        ...baseOverlayTransform(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        labelText: "TARGET LOCK",
+        labelPlacement: "top",
+        rectX: 50,
+        rectY: 52,
+        rectWidth: 36,
+        rectHeight: 38,
+        bracketLength: 32,
+        bracketThickness: 3.5,
+        bracketRadius: 6,
+        bracketColor: "#ffffff",
+        startOffset: 44,
+        showScanLine: false,
+        animSpeed: 1,
+        scale: 1,
+        opacity: 1,
+        ...commonAppearanceDefaults,
+        accentColor: "#38bdf8",
+        bgColor: "#0f172a",
+        bgOpacity: 0.78,
+        cornerRadius: 6,
+        shadowStrength: 0.45,
+        ...commonTypographyDefaults,
+        fontSize: 16,
+        fontWeight: "700",
+        letterSpacing: 1.8,
+        textTransform: "uppercase",
+        ...commonAnimationDefaults,
+        totalDuration: 3,
+        entranceDuration: 0.55,
+        holdDuration: 2,
+        exitDuration: 0.45,
+        easing: "easeOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    }
+  ];
+}
+
+// src/presets/quoteDefinitions.ts
+var TEXT_DIRECTION_OPTIONS = [
+  { label: "Auto (Detect Persian / Arabic)", value: "auto" },
+  { label: "Left to Right (LTR)", value: "ltr" },
+  { label: "Right to Left (RTL)", value: "rtl" }
+];
+var REVEAL_DIRECTION_OPTIONS = [
+  { label: "Slide Up", value: "up" },
+  { label: "Slide Down", value: "down" },
+  { label: "From Left", value: "left" },
+  { label: "From Right", value: "right" }
+];
+function buildMultilingualContentFields() {
+  return [
+    {
+      key: "quoteText",
+      label: "Quotation Text",
+      section: "content",
+      type: "textarea",
+      description: "Supports multiline breaks, emojis, and RTL scripts (Persian / Arabic)."
+    },
+    { key: "author", label: "Author Name (Optional)", section: "content", type: "text" },
+    { key: "authorRole", label: "Author Role / Source (Optional)", section: "content", type: "text" },
+    {
+      key: "textDirection",
+      label: "Text Direction",
+      section: "content",
+      type: "select",
+      options: TEXT_DIRECTION_OPTIONS
+    }
+  ];
+}
+function buildQuoteExtraTypographyFields() {
+  return [
+    {
+      key: "autoFontSize",
+      label: "Auto-Fit Font Size",
+      section: "typography",
+      type: "boolean",
+      description: "Automatically scales quotation font size based on length & line count."
+    },
+    // Author Typography
+    {
+      key: "authorFontFamily",
+      label: "Author Font Family",
+      section: "typography",
+      type: "select",
+      options: DEFAULT_FONT_FAMILY_OPTIONS
+    },
+    {
+      key: "authorFontWeight",
+      label: "Author Font Weight",
+      section: "typography",
+      type: "select",
+      options: DEFAULT_FONT_WEIGHT_OPTIONS
+    },
+    {
+      key: "authorFontSize",
+      label: "Author Font Size",
+      section: "typography",
+      type: "slider",
+      min: 10,
+      max: 48,
+      step: 1,
+      unit: "px"
+    },
+    { key: "authorColor", label: "Author Color", section: "typography", type: "color" },
+    {
+      key: "authorLetterSpacing",
+      label: "Author Letter Spacing",
+      section: "typography",
+      type: "slider",
+      min: -2,
+      max: 8,
+      step: 0.25,
+      unit: "px"
+    },
+    // Source / Role Typography
+    {
+      key: "sourceFontFamily",
+      label: "Source Font Family",
+      section: "typography",
+      type: "select",
+      options: DEFAULT_FONT_FAMILY_OPTIONS
+    },
+    {
+      key: "sourceFontWeight",
+      label: "Source Font Weight",
+      section: "typography",
+      type: "select",
+      options: DEFAULT_FONT_WEIGHT_OPTIONS
+    },
+    {
+      key: "sourceFontSize",
+      label: "Source Font Size",
+      section: "typography",
+      type: "slider",
+      min: 9,
+      max: 36,
+      step: 1,
+      unit: "px"
+    },
+    { key: "sourceColor", label: "Source Color", section: "typography", type: "color" },
+    {
+      key: "sourceLetterSpacing",
+      label: "Source Letter Spacing",
+      section: "typography",
+      type: "slider",
+      min: -2,
+      max: 8,
+      step: 0.25,
+      unit: "px"
+    }
+  ];
+}
+var COMMON_QUOTE_EXTRA_TYPOGRAPHY_DEFAULTS = {
+  autoFontSize: true,
+  authorFontFamily: "Inter, system-ui, -apple-system, sans-serif",
+  authorFontWeight: "700",
+  authorFontSize: 20,
+  authorColor: "#f4f2ff",
+  authorLetterSpacing: 0.2,
+  sourceFontFamily: "Inter, system-ui, -apple-system, sans-serif",
+  sourceFontWeight: "400",
+  sourceFontSize: 15,
+  sourceColor: "#cbd5e1",
+  sourceLetterSpacing: 0.1
+};
+function createQuotePresets(shared) {
+  const {
+    buildTransformFields: buildTransformFields2,
+    commonTransformDefaults,
+    buildAppearanceFields: buildAppearanceFields2,
+    commonAppearanceDefaults,
+    buildTypographyFields: buildTypographyFields2,
+    commonTypographyDefaults,
+    buildAnimationFields: buildAnimationFields2,
+    commonAnimationDefaults
+  } = shared;
+  return [
+    // ── Preset 01 — Editorial Quote (6s / 180f) ───────────────────────────────
+    {
+      id: "quote-editorial-card",
+      name: "Editorial Quote",
+      category: "Quote Animation",
+      description: "Bold editorial composition with oversized quotation mark, line-by-line masked reveal, and staggered author attribution.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 180,
+      compatibility: { kind: "overlay", allowedTrackTypes: ["motion"] },
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.52, durationSeconds: 6, backgroundStyle: "dark" },
+      parameterSchema: [
+        ...buildMultilingualContentFields(),
+        { key: "showQuoteMark", label: "Show Quotation Mark", section: "appearance", type: "boolean" },
+        {
+          key: "quoteMarkSize",
+          label: "Quote Mark Size",
+          section: "appearance",
+          type: "slider",
+          min: 48,
+          max: 260,
+          step: 4,
+          unit: "px",
+          showWhen: { key: "showQuoteMark", equals: true }
+        },
+        {
+          key: "quoteMarkColor",
+          label: "Quote Mark Color",
+          section: "appearance",
+          type: "color",
+          showWhen: { key: "showQuoteMark", equals: true }
+        },
+        {
+          key: "quoteMarkPosition",
+          label: "Quote Mark Position",
+          section: "appearance",
+          type: "select",
+          showWhen: { key: "showQuoteMark", equals: true },
+          options: [
+            { label: "Top Start", value: "top-start" },
+            { label: "Top Center", value: "top-center" },
+            { label: "Oversized Overlap", value: "overlap" },
+            { label: "Floating Side", value: "side" }
+          ]
+        },
+        {
+          key: "revealDirection",
+          label: "Line Reveal Direction",
+          section: "animation",
+          type: "select",
+          options: REVEAL_DIRECTION_OPTIONS
+        },
+        {
+          key: "revealStagger",
+          label: "Line Reveal Stagger",
+          section: "animation",
+          type: "slider",
+          min: 0.04,
+          max: 0.5,
+          step: 0.02,
+          unit: "s"
+        },
+        ...buildTransformFields2(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildQuoteExtraTypographyFields(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        quoteText: "Great editing is invisible \u2014\nit lets the story breathe\nwith rhythm and intent.",
+        author: "Maya Lin",
+        authorRole: "Creative Director \xB7 Studio Notes",
+        textDirection: "auto",
+        showQuoteMark: true,
+        quoteMarkSize: 132,
+        quoteMarkColor: "#c4b5fd",
+        quoteMarkPosition: "top-start",
+        revealDirection: "up",
+        revealStagger: 0.16,
+        ...commonTransformDefaults,
+        widthPct: 78,
+        heightPct: 68,
+        ...commonAppearanceDefaults,
+        accentColor: "#c4b5fd",
+        bgColor: "#12101e",
+        bgOpacity: 0.88,
+        borderColor: "#a490c2",
+        borderWidth: 1,
+        cornerRadius: 20,
+        backdropBlur: 14,
+        shadowStrength: 0.55,
+        ...commonTypographyDefaults,
+        fontFamily: '"Playfair Display", Georgia, "Noto Naskh Arabic", serif',
+        fontWeight: "600",
+        fontSize: 40,
+        lineHeight: 1.28,
+        letterSpacing: -0.3,
+        textAlign: "left",
+        textColor: "#f8fafc",
+        ...COMMON_QUOTE_EXTRA_TYPOGRAPHY_DEFAULTS,
+        authorFontSize: 21,
+        authorColor: "#e9d5ff",
+        sourceFontSize: 14,
+        sourceColor: "#cbd5e1",
+        ...commonAnimationDefaults,
+        totalDuration: 6,
+        entranceDuration: 1.1,
+        holdDuration: 4.1,
+        exitDuration: 0.8,
+        easing: "easeOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 02 — Typewriter Quote (6s / 180f) ──────────────────────────────
+    {
+      id: "quote-typewriter",
+      name: "Typewriter Quote",
+      category: "Quote Animation",
+      description: "Grapheme-aware character reveal preserving emojis and Persian/Arabic shaping with stable line wrapping and blinking cursor.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 180,
+      compatibility: { kind: "overlay", allowedTrackTypes: ["motion"] },
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.68, durationSeconds: 6, backgroundStyle: "dark" },
+      parameterSchema: [
+        ...buildMultilingualContentFields(),
+        {
+          key: "typingSpeed",
+          label: "Typing Speed",
+          section: "animation",
+          type: "slider",
+          min: 6,
+          max: 60,
+          step: 1,
+          unit: "ch/s"
+        },
+        {
+          key: "typingDelay",
+          label: "Start Delay",
+          section: "animation",
+          type: "slider",
+          min: 0,
+          max: 2,
+          step: 0.05,
+          unit: "s"
+        },
+        {
+          key: "punctuationPauses",
+          label: "Pause at Punctuation",
+          section: "animation",
+          type: "boolean"
+        },
+        {
+          key: "pauseDurationSec",
+          label: "Punctuation Pause",
+          section: "animation",
+          type: "slider",
+          min: 0.05,
+          max: 0.8,
+          step: 0.05,
+          unit: "s",
+          showWhen: { key: "punctuationPauses", equals: true }
+        },
+        { key: "showCursor", label: "Show Cursor", section: "appearance", type: "boolean" },
+        {
+          key: "cursorStyle",
+          label: "Cursor Style",
+          section: "appearance",
+          type: "select",
+          showWhen: { key: "showCursor", equals: true },
+          options: [
+            { label: "Vertical Bar ( | )", value: "bar" },
+            { label: "Solid Block ( \u2588 )", value: "block" },
+            { label: "Underscore ( _ )", value: "underscore" }
+          ]
+        },
+        {
+          key: "cursorSize",
+          label: "Cursor Width / Size",
+          section: "appearance",
+          type: "slider",
+          min: 2,
+          max: 24,
+          step: 1,
+          unit: "px",
+          showWhen: { key: "showCursor", equals: true }
+        },
+        {
+          key: "cursorColor",
+          label: "Cursor Color",
+          section: "appearance",
+          type: "color",
+          showWhen: { key: "showCursor", equals: true }
+        },
+        {
+          key: "cursorBlinkHz",
+          label: "Cursor Blink Speed",
+          section: "animation",
+          type: "slider",
+          min: 0.5,
+          max: 4,
+          step: 0.25,
+          unit: "Hz",
+          showWhen: { key: "showCursor", equals: true }
+        },
+        {
+          key: "cursorAfterComplete",
+          label: "Cursor After Typing",
+          section: "animation",
+          type: "select",
+          showWhen: { key: "showCursor", equals: true },
+          options: [
+            { label: "Keep Blinking", value: "blink" },
+            { label: "Stay Solid", value: "solid" },
+            { label: "Hide", value: "hide" }
+          ]
+        },
+        {
+          key: "authorRevealAnim",
+          label: "Author Reveal Animation",
+          section: "animation",
+          type: "select",
+          options: [
+            { label: "Soft Fade", value: "fade" },
+            { label: "Slide Up", value: "slide" },
+            { label: "Clip Mask", value: "mask" }
+          ]
+        },
+        ...buildTransformFields2(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildQuoteExtraTypographyFields(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        quoteText: "Details are not the details.\nThey make the design.",
+        author: "Charles Eames",
+        authorRole: "Architect & Designer",
+        textDirection: "auto",
+        typingSpeed: 20,
+        typingDelay: 0.25,
+        punctuationPauses: true,
+        pauseDurationSec: 0.22,
+        showCursor: true,
+        cursorStyle: "bar",
+        cursorSize: 3,
+        cursorColor: "#a78bfa",
+        cursorBlinkHz: 1.5,
+        cursorAfterComplete: "blink",
+        authorRevealAnim: "slide",
+        ...commonTransformDefaults,
+        widthPct: 78,
+        heightPct: 58,
+        ...commonAppearanceDefaults,
+        accentColor: "#a78bfa",
+        bgColor: "#0f111a",
+        bgOpacity: 0.88,
+        borderColor: "#64748b",
+        borderWidth: 1,
+        cornerRadius: 16,
+        backdropBlur: 12,
+        ...commonTypographyDefaults,
+        fontFamily: '"JetBrains Mono", "Vazirmatn", ui-monospace, monospace',
+        fontWeight: "500",
+        fontSize: 32,
+        lineHeight: 1.48,
+        letterSpacing: 0,
+        textAlign: "left",
+        textColor: "#f8fafc",
+        ...COMMON_QUOTE_EXTRA_TYPOGRAPHY_DEFAULTS,
+        authorFontSize: 18,
+        authorColor: "#c4b5fd",
+        sourceFontSize: 13,
+        sourceColor: "#94a3b8",
+        ...commonAnimationDefaults,
+        totalDuration: 6,
+        entranceDuration: 0.35,
+        holdDuration: 5.05,
+        exitDuration: 0.6,
+        easing: "easeOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 03 — Highlight Quote (5s / 150f) ───────────────────────────────
+    {
+      id: "quote-highlight",
+      name: "Highlight Quote",
+      category: "Quote Animation",
+      description: "Reveals the quote, then animates aligned marker strokes behind selected words or phrases across wrapped lines.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 150,
+      compatibility: { kind: "overlay", allowedTrackTypes: ["motion"] },
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.62, durationSeconds: 5, backgroundStyle: "dark" },
+      parameterSchema: [
+        ...buildMultilingualContentFields(),
+        {
+          key: "highlightPhrases",
+          label: "Highlighted Words / Phrases",
+          section: "content",
+          type: "textarea",
+          placeholder: "Comma or newline separated phrases",
+          description: "Matches words case-insensitively and stays aligned across wrapping & RTL."
+        },
+        {
+          key: "highlightColors",
+          label: "Highlight Colors",
+          section: "appearance",
+          type: "text",
+          placeholder: "#fde047, #a78bfa, #38bdf8",
+          description: "Comma-separated hex colors cycled per highlighted phrase."
+        },
+        {
+          key: "highlightStyle",
+          label: "Stroke Style",
+          section: "appearance",
+          type: "select",
+          options: [
+            { label: "Clean Bar", value: "clean" },
+            { label: "Marker Highlighter", value: "marker" },
+            { label: "Accent Underline", value: "underline" }
+          ]
+        },
+        {
+          key: "highlightHeight",
+          label: "Highlight Height",
+          section: "appearance",
+          type: "slider",
+          min: 10,
+          max: 100,
+          step: 2,
+          unit: "%"
+        },
+        {
+          key: "highlightPadding",
+          label: "Highlight Padding",
+          section: "appearance",
+          type: "slider",
+          min: 0,
+          max: 14,
+          step: 1,
+          unit: "px"
+        },
+        {
+          key: "highlightRadius",
+          label: "Highlight Corner Radius",
+          section: "appearance",
+          type: "slider",
+          min: 0,
+          max: 16,
+          step: 1,
+          unit: "px"
+        },
+        {
+          key: "highlightTextColor",
+          label: "Highlighted Text Color",
+          section: "typography",
+          type: "color"
+        },
+        {
+          key: "highlightDrawSpeed",
+          label: "Highlight Draw Duration",
+          section: "animation",
+          type: "slider",
+          min: 0.2,
+          max: 2,
+          step: 0.05,
+          unit: "s"
+        },
+        {
+          key: "highlightSequence",
+          label: "Highlight Sequence",
+          section: "animation",
+          type: "select",
+          options: [
+            { label: "Sequential (One by One)", value: "sequential" },
+            { label: "Simultaneous", value: "simultaneous" }
+          ]
+        },
+        {
+          key: "textRevealAnim",
+          label: "Quote Reveal Animation",
+          section: "animation",
+          type: "select",
+          options: [
+            { label: "Soft Fade", value: "fade" },
+            { label: "Slide Up", value: "slideUp" },
+            { label: "Clip Mask", value: "mask" }
+          ]
+        },
+        ...buildTransformFields2(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildQuoteExtraTypographyFields(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        quoteText: "Good storytelling turns complex ideas into memorable moments people want to share.",
+        author: "Sarah Jenkins",
+        authorRole: "Executive Producer",
+        textDirection: "auto",
+        highlightPhrases: "complex ideas, memorable moments",
+        highlightColors: "#fde047, #38bdf8",
+        highlightStyle: "marker",
+        highlightHeight: 72,
+        highlightPadding: 6,
+        highlightRadius: 6,
+        highlightTextColor: "#0f172a",
+        highlightDrawSpeed: 0.6,
+        highlightSequence: "sequential",
+        textRevealAnim: "slideUp",
+        ...commonTransformDefaults,
+        widthPct: 80,
+        heightPct: 60,
+        ...commonAppearanceDefaults,
+        accentColor: "#fde047",
+        bgColor: "#0f172a",
+        bgOpacity: 0.86,
+        borderColor: "#475569",
+        borderWidth: 1,
+        cornerRadius: 18,
+        backdropBlur: 12,
+        ...commonTypographyDefaults,
+        fontFamily: '"Plus Jakarta Sans", "Vazirmatn", Inter, sans-serif',
+        fontWeight: "700",
+        fontSize: 38,
+        lineHeight: 1.48,
+        letterSpacing: -0.3,
+        textAlign: "left",
+        textColor: "#f8fafc",
+        ...COMMON_QUOTE_EXTRA_TYPOGRAPHY_DEFAULTS,
+        authorFontSize: 20,
+        authorColor: "#f8fafc",
+        sourceFontSize: 14,
+        sourceColor: "#94a3b8",
+        ...commonAnimationDefaults,
+        totalDuration: 5,
+        entranceDuration: 0.7,
+        holdDuration: 3.7,
+        exitDuration: 0.6,
+        easing: "easeOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 04 — Floating Quote Card (6s / 180f) ───────────────────────────
+    {
+      id: "quote-floating-card",
+      name: "Floating Quote Card",
+      category: "Quote Animation",
+      description: "Modern glassmorphic quote card with optional avatar, customizable gradient/border/blur, and staggered content entrance.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 180,
+      compatibility: { kind: "overlay", allowedTrackTypes: ["motion"] },
+      mediaSlots: [{ key: "avatarMedia", label: "Author Avatar", accept: "image" }],
+      previewConfig: { posterFrameRatio: 0.52, durationSeconds: 6, backgroundStyle: "media" },
+      parameterSchema: [
+        ...buildMultilingualContentFields(),
+        {
+          key: "avatarMedia",
+          label: "Author Avatar Image",
+          section: "content",
+          type: "media",
+          mediaAccept: "image"
+        },
+        {
+          key: "avatarSize",
+          label: "Avatar Size",
+          section: "appearance",
+          type: "slider",
+          min: 32,
+          max: 112,
+          step: 2,
+          unit: "px"
+        },
+        {
+          key: "avatarShape",
+          label: "Avatar Shape",
+          section: "appearance",
+          type: "select",
+          options: [
+            { label: "Circle", value: "circle" },
+            { label: "Rounded Square", value: "rounded" },
+            { label: "Square", value: "square" }
+          ]
+        },
+        {
+          key: "authorLayout",
+          label: "Author & Source Layout",
+          section: "transform",
+          type: "select",
+          options: [
+            { label: "Inline Row", value: "inline" },
+            { label: "Stacked", value: "stacked" },
+            { label: "Centered", value: "centered" }
+          ]
+        },
+        {
+          key: "cardPadding",
+          label: "Card Padding",
+          section: "transform",
+          type: "slider",
+          min: 16,
+          max: 72,
+          step: 2,
+          unit: "px"
+        },
+        {
+          key: "useGradientBg",
+          label: "Use Gradient Background",
+          section: "appearance",
+          type: "boolean"
+        },
+        {
+          key: "entranceScale",
+          label: "Entrance Start Scale",
+          section: "animation",
+          type: "slider",
+          min: 0.75,
+          max: 1.05,
+          step: 0.01,
+          unit: "\xD7"
+        },
+        {
+          key: "entranceMoveY",
+          label: "Entrance Vertical Offset",
+          section: "animation",
+          type: "slider",
+          min: 0,
+          max: 120,
+          step: 4,
+          unit: "px"
+        },
+        ...buildTransformFields2(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildQuoteExtraTypographyFields(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        quoteText: "When typography, motion, and pacing work together, every frame feels effortless.",
+        author: "Daniel Park",
+        authorRole: "Lead Motion Designer",
+        textDirection: "auto",
+        avatarMedia: "",
+        avatarSize: 52,
+        avatarShape: "circle",
+        authorLayout: "inline",
+        cardPadding: 38,
+        useGradientBg: true,
+        entranceScale: 0.92,
+        entranceMoveY: 36,
+        ...commonTransformDefaults,
+        widthPct: 72,
+        heightPct: 62,
+        ...commonAppearanceDefaults,
+        accentColor: "#818cf8",
+        gradient: "linear-gradient(145deg, rgba(30,27,75,0.92) 0%, rgba(15,23,42,0.94) 100%)",
+        bgColor: "#0f172a",
+        bgOpacity: 0.9,
+        borderColor: "#c7d2fe",
+        borderWidth: 1,
+        cornerRadius: 24,
+        shadowStrength: 0.7,
+        backdropBlur: 18,
+        ...commonTypographyDefaults,
+        fontFamily: '"Plus Jakarta Sans", "Vazirmatn", Inter, sans-serif',
+        fontWeight: "600",
+        fontSize: 32,
+        lineHeight: 1.4,
+        letterSpacing: -0.2,
+        textAlign: "left",
+        textColor: "#f8fafc",
+        ...COMMON_QUOTE_EXTRA_TYPOGRAPHY_DEFAULTS,
+        authorFontSize: 19,
+        authorColor: "#ffffff",
+        sourceFontSize: 14,
+        sourceColor: "#a5b4fc",
+        ...commonAnimationDefaults,
+        totalDuration: 6,
+        entranceDuration: 0.85,
+        holdDuration: 4.45,
+        exitDuration: 0.7,
+        easing: "easeOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 05 — Cinematic Quote (7s / 210f) ───────────────────────────────
+    {
+      id: "quote-cinematic",
+      name: "Cinematic Quote",
+      category: "Quote Animation",
+      description: "Full-frame cinematic quote with atmospheric dimming, optional blur/vignette, tracked fade-in, and horizontal author rule.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 210,
+      compatibility: { kind: "overlay", allowedTrackTypes: ["motion"] },
+      mediaSlots: [{ key: "bgMedia", label: "Background Media (Image / Video)", accept: "any" }],
+      previewConfig: { posterFrameRatio: 0.55, durationSeconds: 7, backgroundStyle: "media" },
+      parameterSchema: [
+        ...buildMultilingualContentFields(),
+        {
+          key: "bgMedia",
+          label: "Optional Background Media",
+          section: "content",
+          type: "media",
+          mediaAccept: "any"
+        },
+        {
+          key: "bgDimOpacity",
+          label: "Background Dimming",
+          section: "appearance",
+          type: "slider",
+          min: 0,
+          max: 0.96,
+          step: 0.02
+        },
+        {
+          key: "bgBlur",
+          label: "Background Blur",
+          section: "appearance",
+          type: "slider",
+          min: 0,
+          max: 28,
+          step: 1,
+          unit: "px"
+        },
+        { key: "showVignette", label: "Cinematic Vignette", section: "appearance", type: "boolean" },
+        {
+          key: "vignetteIntensity",
+          label: "Vignette Strength",
+          section: "appearance",
+          type: "slider",
+          min: 0,
+          max: 1,
+          step: 0.05,
+          showWhen: { key: "showVignette", equals: true }
+        },
+        {
+          key: "showAuthorRule",
+          label: "Author Separator Line",
+          section: "appearance",
+          type: "boolean"
+        },
+        {
+          key: "authorRuleWidth",
+          label: "Separator Line Width",
+          section: "appearance",
+          type: "slider",
+          min: 24,
+          max: 260,
+          step: 4,
+          unit: "px",
+          showWhen: { key: "showAuthorRule", equals: true }
+        },
+        {
+          key: "authorRuleColor",
+          label: "Separator Line Color",
+          section: "appearance",
+          type: "color",
+          showWhen: { key: "showAuthorRule", equals: true }
+        },
+        {
+          key: "fadeDuration",
+          label: "Fade-In Duration",
+          section: "animation",
+          type: "slider",
+          min: 0.3,
+          max: 3,
+          step: 0.1,
+          unit: "s"
+        },
+        {
+          key: "moveDistance",
+          label: "Vertical Drift Distance",
+          section: "animation",
+          type: "slider",
+          min: 0,
+          max: 80,
+          step: 2,
+          unit: "px"
+        },
+        {
+          key: "letterSpacingAnimStart",
+          label: "Start Letter Spacing (LTR)",
+          section: "animation",
+          type: "slider",
+          min: -2,
+          max: 14,
+          step: 0.5,
+          unit: "px"
+        },
+        {
+          key: "letterSpacingAnimEnd",
+          label: "End Letter Spacing (LTR)",
+          section: "animation",
+          type: "slider",
+          min: -2,
+          max: 10,
+          step: 0.5,
+          unit: "px"
+        },
+        ...buildTransformFields2(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildQuoteExtraTypographyFields(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        quoteText: "Cinema is a mosaic made of time.",
+        author: "Andrei Tarkovsky",
+        authorRole: "Sculpting in Time",
+        textDirection: "auto",
+        bgMedia: "",
+        bgDimOpacity: 0.62,
+        bgBlur: 4,
+        showVignette: true,
+        vignetteIntensity: 0.72,
+        showAuthorRule: true,
+        authorRuleWidth: 96,
+        authorRuleColor: "#e2e8f0",
+        fadeDuration: 1.35,
+        moveDistance: 28,
+        letterSpacingAnimStart: 4,
+        letterSpacingAnimEnd: 0.5,
+        ...commonTransformDefaults,
+        widthPct: 80,
+        heightPct: 70,
+        ...commonAppearanceDefaults,
+        accentColor: "#e2e8f0",
+        bgColor: "#05070d",
+        bgOpacity: 0.62,
+        borderWidth: 0,
+        cornerRadius: 0,
+        shadowStrength: 0.4,
+        backdropBlur: 0,
+        ...commonTypographyDefaults,
+        fontFamily: '"Playfair Display", Georgia, "Noto Naskh Arabic", serif',
+        fontWeight: "400",
+        fontSize: 44,
+        lineHeight: 1.36,
+        letterSpacing: 0.5,
+        textAlign: "center",
+        textColor: "#f8fafc",
+        ...COMMON_QUOTE_EXTRA_TYPOGRAPHY_DEFAULTS,
+        authorFontFamily: 'Inter, "Vazirmatn", sans-serif',
+        authorFontWeight: "600",
+        authorFontSize: 18,
+        authorColor: "#e2e8f0",
+        authorLetterSpacing: 2.2,
+        sourceFontSize: 13,
+        sourceColor: "#94a3b8",
+        sourceLetterSpacing: 1.2,
+        ...commonAnimationDefaults,
+        totalDuration: 7,
+        entranceDuration: 1.5,
+        holdDuration: 4.4,
+        exitDuration: 1.1,
+        easing: "easeOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 06 — Animated Pull Quote (5s / 150f) ───────────────────────────
+    {
+      id: "quote-pull-accent",
+      name: "Animated Pull Quote",
+      category: "Quote Animation",
+      description: "Magazine-style pull quote with vertical accent bar drawing top-to-bottom followed by horizontal masked text reveals.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 150,
+      compatibility: { kind: "overlay", allowedTrackTypes: ["motion"] },
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.55, durationSeconds: 5, backgroundStyle: "dark" },
+      parameterSchema: [
+        ...buildMultilingualContentFields(),
+        {
+          key: "linePosition",
+          label: "Accent Line Position",
+          section: "appearance",
+          type: "select",
+          options: [
+            { label: "Auto (Start Side)", value: "auto" },
+            { label: "Left Side", value: "left" },
+            { label: "Right Side", value: "right" }
+          ]
+        },
+        {
+          key: "lineWidth",
+          label: "Accent Line Width",
+          section: "appearance",
+          type: "slider",
+          min: 2,
+          max: 18,
+          step: 1,
+          unit: "px"
+        },
+        {
+          key: "lineHeightPct",
+          label: "Accent Line Height",
+          section: "appearance",
+          type: "slider",
+          min: 30,
+          max: 100,
+          step: 5,
+          unit: "%"
+        },
+        { key: "lineColor", label: "Accent Line Color", section: "appearance", type: "color" },
+        { key: "showBgPanel", label: "Show Background Panel", section: "appearance", type: "boolean" },
+        {
+          key: "blockPadding",
+          label: "Quote Block Padding",
+          section: "transform",
+          type: "slider",
+          min: 8,
+          max: 64,
+          step: 2,
+          unit: "px"
+        },
+        {
+          key: "authorPlacement",
+          label: "Author Placement",
+          section: "transform",
+          type: "select",
+          options: [
+            { label: "Below Quote", value: "below" },
+            { label: "Above Quote", value: "above" }
+          ]
+        },
+        {
+          key: "revealDirection",
+          label: "Mask Reveal Direction",
+          section: "animation",
+          type: "select",
+          options: [
+            { label: "Auto (From Line)", value: "auto" },
+            { label: "From Left", value: "left" },
+            { label: "From Right", value: "right" },
+            { label: "From Bottom", value: "up" }
+          ]
+        },
+        {
+          key: "revealStagger",
+          label: "Reveal Stagger",
+          section: "animation",
+          type: "slider",
+          min: 0.04,
+          max: 0.6,
+          step: 0.02,
+          unit: "s"
+        },
+        ...buildTransformFields2(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildQuoteExtraTypographyFields(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        quoteText: "Simplicity is about subtracting the obvious\nand adding the meaningful.",
+        author: "John Maeda",
+        authorRole: "The Laws of Simplicity",
+        textDirection: "auto",
+        linePosition: "auto",
+        lineWidth: 6,
+        lineHeightPct: 100,
+        lineColor: "#38bdf8",
+        showBgPanel: true,
+        blockPadding: 28,
+        authorPlacement: "below",
+        revealDirection: "auto",
+        revealStagger: 0.18,
+        ...commonTransformDefaults,
+        widthPct: 78,
+        heightPct: 54,
+        ...commonAppearanceDefaults,
+        accentColor: "#38bdf8",
+        bgColor: "#0f172a",
+        bgOpacity: 0.72,
+        borderColor: "#38bdf8",
+        borderWidth: 0,
+        cornerRadius: 12,
+        backdropBlur: 10,
+        shadowStrength: 0.35,
+        ...commonTypographyDefaults,
+        fontFamily: '"Plus Jakarta Sans", "Vazirmatn", Inter, sans-serif',
+        fontWeight: "700",
+        fontSize: 38,
+        lineHeight: 1.28,
+        letterSpacing: -0.4,
+        textAlign: "left",
+        textColor: "#f8fafc",
+        ...COMMON_QUOTE_EXTRA_TYPOGRAPHY_DEFAULTS,
+        authorFontSize: 19,
+        authorColor: "#7dd3fc",
+        sourceFontSize: 13,
+        sourceColor: "#cbd5e1",
+        ...commonAnimationDefaults,
+        totalDuration: 5,
+        entranceDuration: 0.9,
+        holdDuration: 3.45,
+        exitDuration: 0.65,
+        easing: "easeOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    }
+  ];
+}
+
+// src/presets/kineticDefinitions.ts
+var TEXT_DIRECTION_OPTIONS2 = [
+  { label: "Auto (Detect Persian / Arabic)", value: "auto" },
+  { label: "Left to Right (LTR)", value: "ltr" },
+  { label: "Right to Left (RTL)", value: "rtl" }
+];
+var ORDER_OPTIONS = [
+  { label: "Sequential", value: "sequential" },
+  { label: "Reverse", value: "reverse" },
+  { label: "Center Out", value: "center-out" },
+  { label: "Deterministic Random", value: "random" }
+];
+var TIMING_MODE_OPTIONS = [
+  { label: "Fixed Stagger", value: "stagger" },
+  { label: "Auto Evenly Distributed", value: "auto" },
+  { label: "Manual Per-Word Timing", value: "manual" }
+];
+var EASE_OPTIONS = [
+  { label: "Linear", value: "linear" },
+  { label: "Ease Out", value: "easeOut" },
+  { label: "Ease Out Cubic", value: "easeOutCubic" },
+  { label: "Ease In Out Cubic", value: "easeInOutCubic" },
+  { label: "Overshoot", value: "overshoot" },
+  { label: "Spring", value: "spring" },
+  { label: "Bounce", value: "bounce" }
+];
+var DIR_4_OPTIONS = [
+  { label: "Up", value: "up" },
+  { label: "Down", value: "down" },
+  { label: "Left", value: "left" },
+  { label: "Right", value: "right" }
+];
+function createKineticPresets(shared) {
+  const {
+    buildTransformFields: buildTransformFields2,
+    commonTransformDefaults,
+    buildAppearanceFields: buildAppearanceFields2,
+    commonAppearanceDefaults,
+    buildTypographyFields: buildTypographyFields2,
+    commonTypographyDefaults,
+    buildAnimationFields: buildAnimationFields2,
+    commonAnimationDefaults
+  } = shared;
+  const dirField = {
+    key: "textDirection",
+    label: "Text Direction",
+    section: "content",
+    type: "select",
+    options: TEXT_DIRECTION_OPTIONS2
+  };
+  const timingModeField = {
+    key: "timingMode",
+    label: "Timing Mode",
+    section: "animation",
+    type: "select",
+    options: TIMING_MODE_OPTIONS
+  };
+  const rawPresets = [
+    // ── Preset 01 — Word Pop (3s / 90f) ───────────────────────────────────────
+    {
+      id: "kinetic-word-pop",
+      name: "Word Pop",
+      category: "Kinetic Typography",
+      description: "Individual word pop scaling from start scale through overshoot to 100% with configurable stagger, order, and per-word colors.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 90,
+      compatibility: { kind: "overlay", allowedTrackTypes: ["motion"] },
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.56, durationSeconds: 3, backgroundStyle: "dark" },
+      parameterSchema: [
+        { key: "headline", label: "Text Content", section: "content", type: "textarea" },
+        { key: "kicker", label: "Optional Top Kicker", section: "content", type: "text" },
+        dirField,
+        { key: "wordSpacing", label: "Word Spacing", section: "typography", type: "slider", min: 2, max: 36, step: 1, unit: "px" },
+        {
+          key: "perWordColors",
+          label: "Per-Word Colors",
+          section: "appearance",
+          type: "text",
+          placeholder: "#ffffff, #a78bfa, #38bdf8",
+          description: "Comma-separated hex colors cycled across words."
+        },
+        timingModeField,
+        { key: "wordStagger", label: "Word Stagger", section: "animation", type: "slider", min: 0.02, max: 0.5, step: 0.02, unit: "s" },
+        { key: "startScale", label: "Starting Scale", section: "animation", type: "slider", min: 0.4, max: 1, step: 0.02, unit: "\xD7" },
+        { key: "overshootScale", label: "Overshoot Scale", section: "animation", type: "slider", min: 1, max: 1.35, step: 0.01, unit: "\xD7" },
+        { key: "bounceIntensity", label: "Bounce Intensity", section: "animation", type: "slider", min: 0, max: 1, step: 0.05 },
+        { key: "verticalOffset", label: "Vertical Offset", section: "animation", type: "slider", min: 0, max: 90, step: 2, unit: "px" },
+        { key: "revealOrder", label: "Reveal Order", section: "animation", type: "select", options: ORDER_OPTIONS },
+        {
+          key: "randomSeed",
+          label: "Random Seed",
+          section: "animation",
+          type: "number",
+          min: 1,
+          max: 9999,
+          step: 1,
+          showWhen: { key: "revealOrder", equals: "random" }
+        },
+        ...buildTransformFields2(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        headline: "MAKE EVERY FRAME COUNT",
+        kicker: "",
+        textDirection: "auto",
+        wordSpacing: 14,
+        perWordColors: "#ffffff, #ffffff, #c4b5fd, #38bdf8",
+        timingMode: "stagger",
+        wordStagger: 0.12,
+        startScale: 0.8,
+        overshootScale: 1.06,
+        bounceIntensity: 0.55,
+        verticalOffset: 24,
+        revealOrder: "sequential",
+        randomSeed: 42,
+        ...commonTransformDefaults,
+        widthPct: 88,
+        heightPct: 54,
+        ...commonAppearanceDefaults,
+        accentColor: "#a78bfa",
+        bgOpacity: 0,
+        borderWidth: 0,
+        shadowStrength: 0.65,
+        backdropBlur: 0,
+        ...commonTypographyDefaults,
+        fontFamily: '"Plus Jakarta Sans", "Vazirmatn", Inter, sans-serif',
+        fontWeight: "800",
+        fontSize: 60,
+        lineHeight: 1.16,
+        letterSpacing: -0.8,
+        textAlign: "center",
+        textTransform: "uppercase",
+        textColor: "#ffffff",
+        ...commonAnimationDefaults,
+        totalDuration: 3,
+        entranceDuration: 0.55,
+        holdDuration: 1.95,
+        exitDuration: 0.5,
+        easing: "overshoot"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 02 — Letter Cascade (3s / 90f) ─────────────────────────────────
+    {
+      id: "kinetic-letter-cascade",
+      name: "Letter Cascade",
+      category: "Kinetic Typography",
+      description: "Sequential character cascade with translation, opacity, and rotation \u2014 automatically falls back to word-level for Persian/Arabic shaping safety.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 90,
+      compatibility: { kind: "overlay", allowedTrackTypes: ["motion"] },
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.58, durationSeconds: 3, backgroundStyle: "dark" },
+      parameterSchema: [
+        {
+          key: "text",
+          label: "Text Content",
+          section: "content",
+          type: "textarea",
+          description: "Persian & Arabic automatically use word-level cascade to preserve glyph joining."
+        },
+        dirField,
+        { key: "charStagger", label: "Character Stagger", section: "animation", type: "slider", min: 0.01, max: 0.16, step: 5e-3, unit: "s" },
+        { key: "charDuration", label: "Character Anim Duration", section: "animation", type: "slider", min: 0.15, max: 1.2, step: 0.05, unit: "s" },
+        { key: "cascadeDirection", label: "Animation Direction", section: "animation", type: "select", options: DIR_4_OPTIONS },
+        { key: "travelDistance", label: "Travel Distance", section: "animation", type: "slider", min: 8, max: 140, step: 4, unit: "px" },
+        { key: "startRotation", label: "Starting Rotation", section: "animation", type: "slider", min: -60, max: 60, step: 2, unit: "\xB0" },
+        { key: "startOpacity", label: "Starting Opacity", section: "animation", type: "slider", min: 0, max: 1, step: 0.05 },
+        { key: "revealOrder", label: "Order Mode", section: "animation", type: "select", options: ORDER_OPTIONS },
+        {
+          key: "randomSeed",
+          label: "Random Seed",
+          section: "animation",
+          type: "number",
+          min: 1,
+          max: 9999,
+          step: 1,
+          showWhen: { key: "revealOrder", equals: "random" }
+        },
+        ...buildTransformFields2(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        text: "TYPE IN MOTION",
+        textDirection: "auto",
+        charStagger: 0.035,
+        charDuration: 0.45,
+        cascadeDirection: "up",
+        travelDistance: 44,
+        startRotation: -12,
+        startOpacity: 0,
+        revealOrder: "sequential",
+        randomSeed: 7,
+        ...commonTransformDefaults,
+        widthPct: 88,
+        heightPct: 50,
+        ...commonAppearanceDefaults,
+        accentColor: "#38bdf8",
+        bgOpacity: 0,
+        borderWidth: 0,
+        backdropBlur: 0,
+        ...commonTypographyDefaults,
+        fontFamily: '"Space Grotesk", "Vazirmatn", Inter, sans-serif',
+        fontWeight: "800",
+        fontSize: 64,
+        lineHeight: 1.2,
+        letterSpacing: 1,
+        textAlign: "center",
+        textColor: "#f8fafc",
+        ...commonAnimationDefaults,
+        totalDuration: 3,
+        entranceDuration: 0.5,
+        holdDuration: 2,
+        exitDuration: 0.5,
+        easing: "easeOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 03 — Mask Reveal (3s / 90f) ────────────────────────────────────
+    {
+      id: "kinetic-mask-reveal",
+      name: "Mask Reveal",
+      category: "Kinetic Typography",
+      description: "Editorial clipping mask reveal supporting line, word, or block animations with descender-safe padding and optional blur.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 90,
+      compatibility: { kind: "overlay", allowedTrackTypes: ["motion"] },
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.55, durationSeconds: 3, backgroundStyle: "dark" },
+      parameterSchema: [
+        { key: "text", label: "Text Content", section: "content", type: "textarea" },
+        dirField,
+        {
+          key: "revealUnit",
+          label: "Reveal By",
+          section: "animation",
+          type: "select",
+          options: [
+            { label: "Line", value: "line" },
+            { label: "Word", value: "word" },
+            { label: "Entire Block", value: "block" }
+          ]
+        },
+        { key: "revealDirection", label: "Reveal Direction", section: "animation", type: "select", options: DIR_4_OPTIONS },
+        { key: "travelDistance", label: "Travel Distance", section: "animation", type: "slider", min: 20, max: 140, step: 4, unit: "%" },
+        { key: "maskPadding", label: "Mask Padding (px)", section: "appearance", type: "slider", min: 2, max: 28, step: 1, unit: "px" },
+        { key: "lineStagger", label: "Line / Word Stagger", section: "animation", type: "slider", min: 0.04, max: 0.5, step: 0.02, unit: "s" },
+        { key: "optionalBlur", label: "Optional Blur", section: "appearance", type: "slider", min: 0, max: 18, step: 1, unit: "px" },
+        { key: "opacityAnim", label: "Fade Opacity", section: "animation", type: "boolean" },
+        { key: "entranceEasing", label: "Entrance Easing", section: "animation", type: "select", options: EASE_OPTIONS },
+        { key: "exitEasing", label: "Exit Easing", section: "animation", type: "select", options: EASE_OPTIONS },
+        timingModeField,
+        ...buildTransformFields2(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        text: "DESIGN WITH\nMOTION &\nPRECISION",
+        textDirection: "auto",
+        revealUnit: "line",
+        revealDirection: "up",
+        travelDistance: 105,
+        maskPadding: 8,
+        lineStagger: 0.14,
+        optionalBlur: 0,
+        opacityAnim: true,
+        entranceEasing: "easeOutCubic",
+        exitEasing: "easeInOutCubic",
+        timingMode: "stagger",
+        ...commonTransformDefaults,
+        widthPct: 82,
+        heightPct: 62,
+        ...commonAppearanceDefaults,
+        accentColor: "#818cf8",
+        bgOpacity: 0,
+        borderWidth: 0,
+        backdropBlur: 0,
+        ...commonTypographyDefaults,
+        fontFamily: '"Plus Jakarta Sans", "Vazirmatn", Inter, sans-serif',
+        fontWeight: "800",
+        fontSize: 58,
+        lineHeight: 1.12,
+        letterSpacing: -0.8,
+        textAlign: "left",
+        textColor: "#f8fafc",
+        ...commonAnimationDefaults,
+        totalDuration: 3,
+        entranceDuration: 0.65,
+        holdDuration: 1.85,
+        exitDuration: 0.5,
+        easing: "easeOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 04 — Stacked Words (4s / 120f) ─────────────────────────────────
+    {
+      id: "kinetic-stacked-words",
+      name: "Stacked Words",
+      category: "Kinetic Typography",
+      description: "Bold poster-like stacked rows sliding in from alternating directions with per-row sizes, colors, and outline options.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 120,
+      compatibility: { kind: "overlay", allowedTrackTypes: ["motion"] },
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.58, durationSeconds: 4, backgroundStyle: "dark" },
+      parameterSchema: [
+        {
+          key: "rowsText",
+          label: "Editable Rows (1 per line)",
+          section: "content",
+          type: "textarea"
+        },
+        dirField,
+        {
+          key: "rowFontSizes",
+          label: "Row Font Sizes (px CSV)",
+          section: "typography",
+          type: "text",
+          placeholder: "56, 86, 52, 74"
+        },
+        {
+          key: "rowColors",
+          label: "Row Colors (hex CSV)",
+          section: "appearance",
+          type: "text",
+          placeholder: "#f8fafc, #a78bfa, #38bdf8, #f8fafc"
+        },
+        { key: "rowSpacing", label: "Row Spacing", section: "typography", type: "slider", min: 0, max: 32, step: 1, unit: "px" },
+        {
+          key: "alternatingDir",
+          label: "Movement Direction",
+          section: "animation",
+          type: "select",
+          options: [
+            { label: "Alternating Left / Right", value: "horizontal" },
+            { label: "Alternating Up / Down", value: "vertical" },
+            { label: "All From Left", value: "left" },
+            { label: "All From Right", value: "right" }
+          ]
+        },
+        { key: "rowStagger", label: "Row Stagger", section: "animation", type: "slider", min: 0.04, max: 0.5, step: 0.02, unit: "s" },
+        {
+          key: "outlineStyle",
+          label: "Outline Styling",
+          section: "appearance",
+          type: "select",
+          options: [
+            { label: "None (Solid Fill)", value: "none" },
+            { label: "Alternate Rows Outlined", value: "alternate" },
+            { label: "All Rows Outlined", value: "all" }
+          ]
+        },
+        { key: "outlineWidth", label: "Outline Width", section: "appearance", type: "slider", min: 1, max: 6, step: 0.5, unit: "px" },
+        { key: "autoFitWidth", label: "Auto-Fit Width", section: "transform", type: "boolean" },
+        ...buildTransformFields2(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        rowsText: "CREATE\nBOLD\nVISUAL\nSTORIES",
+        textDirection: "auto",
+        rowFontSizes: "52, 84, 52, 72",
+        rowColors: "#f8fafc, #c4b5fd, #38bdf8, #f8fafc",
+        rowSpacing: 6,
+        alternatingDir: "horizontal",
+        rowStagger: 0.14,
+        outlineStyle: "alternate",
+        outlineWidth: 2,
+        autoFitWidth: true,
+        ...commonTransformDefaults,
+        widthPct: 86,
+        heightPct: 76,
+        ...commonAppearanceDefaults,
+        accentColor: "#c4b5fd",
+        bgOpacity: 0,
+        borderWidth: 0,
+        backdropBlur: 0,
+        ...commonTypographyDefaults,
+        fontFamily: 'Impact, "Plus Jakarta Sans", "Vazirmatn", sans-serif',
+        fontWeight: "900",
+        fontSize: 64,
+        lineHeight: 1,
+        letterSpacing: 1,
+        textAlign: "center",
+        textColor: "#f8fafc",
+        ...commonAnimationDefaults,
+        totalDuration: 4,
+        entranceDuration: 0.65,
+        holdDuration: 2.75,
+        exitDuration: 0.6,
+        easing: "easeOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 05 — Word Roller (5s / 150f) ───────────────────────────────────
+    {
+      id: "kinetic-word-roller",
+      name: "Word Roller",
+      category: "Kinetic Typography",
+      description: "Masked text carousel rolling one word at a time vertically or horizontally with optional 3D tilt and motion blur.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 150,
+      compatibility: { kind: "overlay", allowedTrackTypes: ["motion"] },
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.45, durationSeconds: 5, backgroundStyle: "dark" },
+      parameterSchema: [
+        { key: "prefixText", label: "Optional Static Prefix", section: "content", type: "text" },
+        {
+          key: "wordsList",
+          label: "Words List (comma or line)",
+          section: "content",
+          type: "textarea"
+        },
+        dirField,
+        { key: "wordHoldDuration", label: "Word Hold Duration", section: "animation", type: "slider", min: 0.3, max: 2.5, step: 0.05, unit: "s" },
+        { key: "transitionDuration", label: "Transition Duration", section: "animation", type: "slider", min: 0.15, max: 1, step: 0.05, unit: "s" },
+        { key: "rollDirection", label: "Roll Direction", section: "animation", type: "select", options: DIR_4_OPTIONS },
+        { key: "viewportWidthPct", label: "Viewport Width", section: "transform", type: "slider", min: 25, max: 98, step: 1, unit: "%" },
+        { key: "viewportHeightPx", label: "Viewport Height", section: "transform", type: "slider", min: 52, max: 180, step: 4, unit: "px" },
+        { key: "enable3D", label: "3D Rotate Transition", section: "animation", type: "boolean" },
+        { key: "blurIntensity", label: "Motion Blur", section: "appearance", type: "slider", min: 0, max: 16, step: 1, unit: "px" },
+        { key: "loopCount", label: "Loop Count (0 = \u221E)", section: "animation", type: "slider", min: 0, max: 6, step: 1 },
+        { key: "holdFinalWord", label: "Hold Final Word", section: "animation", type: "boolean" },
+        ...buildTransformFields2(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        prefixText: "BUILT FOR",
+        wordsList: "CREATORS, EDITORS, DESIGNERS, STORYTELLERS",
+        textDirection: "auto",
+        wordHoldDuration: 0.85,
+        transitionDuration: 0.38,
+        rollDirection: "up",
+        viewportWidthPct: 86,
+        viewportHeightPx: 92,
+        enable3D: true,
+        blurIntensity: 6,
+        loopCount: 0,
+        holdFinalWord: false,
+        ...commonTransformDefaults,
+        widthPct: 90,
+        heightPct: 48,
+        ...commonAppearanceDefaults,
+        accentColor: "#38bdf8",
+        bgColor: "#0f172a",
+        bgOpacity: 0.55,
+        borderColor: "#38bdf8",
+        borderWidth: 1,
+        cornerRadius: 16,
+        backdropBlur: 10,
+        ...commonTypographyDefaults,
+        fontFamily: '"Space Grotesk", "Vazirmatn", Inter, sans-serif',
+        fontWeight: "800",
+        fontSize: 52,
+        lineHeight: 1.15,
+        letterSpacing: -0.5,
+        textAlign: "center",
+        textColor: "#38bdf8",
+        ...commonAnimationDefaults,
+        totalDuration: 5,
+        entranceDuration: 0.4,
+        holdDuration: 4.1,
+        exitDuration: 0.5,
+        easing: "easeOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 06 — Animated Number Counter (3s / 90f) ────────────────────────
+    {
+      id: "kinetic-number-counter",
+      name: "Animated Number Counter",
+      category: "Kinetic Typography",
+      description: "Tabular-numeral animated counter with locale/currency/percentage formatting, labels, and optional progress bar.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 90,
+      compatibility: { kind: "overlay", allowedTrackTypes: ["motion"] },
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.72, durationSeconds: 3, backgroundStyle: "dark" },
+      parameterSchema: [
+        { key: "supportLabel", label: "Supporting Label", section: "content", type: "text" },
+        { key: "startValue", label: "Start Value", section: "content", type: "number", step: 1 },
+        { key: "endValue", label: "End Value", section: "content", type: "number", step: 1 },
+        { key: "prefix", label: "Prefix", section: "content", type: "text" },
+        { key: "suffix", label: "Suffix", section: "content", type: "text" },
+        {
+          key: "formatMode",
+          label: "Number Format",
+          section: "content",
+          type: "select",
+          options: [
+            { label: "Standard Number", value: "number" },
+            { label: "Currency", value: "currency" },
+            { label: "Percentage (%)", value: "percent" }
+          ]
+        },
+        {
+          key: "currencyCode",
+          label: "Currency Code",
+          section: "content",
+          type: "text",
+          showWhen: { key: "formatMode", equals: "currency" }
+        },
+        {
+          key: "numberLocale",
+          label: "Locale",
+          section: "content",
+          type: "select",
+          options: [
+            { label: "English (en-US)", value: "en-US" },
+            { label: "Persian (fa-IR)", value: "fa-IR" },
+            { label: "Arabic (ar-SA)", value: "ar-SA" },
+            { label: "German (de-DE)", value: "de-DE" },
+            { label: "French (fr-FR)", value: "fr-FR" }
+          ]
+        },
+        { key: "decimalPlaces", label: "Decimal Places", section: "content", type: "slider", min: 0, max: 4, step: 1 },
+        { key: "useThousands", label: "Thousands Separators", section: "content", type: "boolean" },
+        { key: "showProgressBar", label: "Show Progress Bar", section: "appearance", type: "boolean" },
+        {
+          key: "progressBarColor",
+          label: "Progress Bar Color",
+          section: "appearance",
+          type: "color",
+          showWhen: { key: "showProgressBar", equals: true }
+        },
+        { key: "countEasing", label: "Count Easing", section: "animation", type: "select", options: EASE_OPTIONS },
+        ...buildTransformFields2(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        supportLabel: "MONTHLY ACTIVE CREATORS",
+        startValue: 0,
+        endValue: 12450,
+        prefix: "",
+        suffix: "+",
+        formatMode: "number",
+        currencyCode: "USD",
+        numberLocale: "en-US",
+        decimalPlaces: 0,
+        useThousands: true,
+        showProgressBar: true,
+        progressBarColor: "#38bdf8",
+        countEasing: "easeOutCubic",
+        ...commonTransformDefaults,
+        widthPct: 72,
+        heightPct: 48,
+        ...commonAppearanceDefaults,
+        accentColor: "#38bdf8",
+        bgColor: "#0f172a",
+        bgOpacity: 0.72,
+        borderColor: "#38bdf8",
+        borderWidth: 1,
+        cornerRadius: 18,
+        backdropBlur: 12,
+        ...commonTypographyDefaults,
+        fontFamily: '"Space Grotesk", "Vazirmatn", Inter, sans-serif',
+        fontWeight: "800",
+        fontSize: 82,
+        lineHeight: 1.05,
+        letterSpacing: -1.5,
+        textAlign: "center",
+        textColor: "#f8fafc",
+        ...commonAnimationDefaults,
+        totalDuration: 3,
+        entranceDuration: 2,
+        holdDuration: 0.6,
+        exitDuration: 0.4,
+        easing: "easeOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 07 — Outline to Fill (3s / 90f) ────────────────────────────────
+    {
+      id: "kinetic-outline-fill",
+      name: "Outline to Fill",
+      category: "Kinetic Typography",
+      description: "Outlined display typography that progressively fills with solid color or gradient using directional clipping masks.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 90,
+      compatibility: { kind: "overlay", allowedTrackTypes: ["motion"] },
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.62, durationSeconds: 3, backgroundStyle: "dark" },
+      parameterSchema: [
+        { key: "headline", label: "Text Content", section: "content", type: "textarea" },
+        dirField,
+        { key: "outlineColor", label: "Outline Color", section: "appearance", type: "color" },
+        { key: "outlineWidth", label: "Outline Thickness", section: "appearance", type: "slider", min: 1, max: 6, step: 0.5, unit: "px" },
+        { key: "fillColor", label: "Fill Color", section: "appearance", type: "color" },
+        { key: "useGradientFill", label: "Use Gradient Fill", section: "appearance", type: "boolean" },
+        { key: "alternatingWords", label: "Alternate Outlined / Filled", section: "appearance", type: "boolean" },
+        { key: "fillDirection", label: "Fill Direction", section: "animation", type: "select", options: DIR_4_OPTIONS },
+        { key: "fillDuration", label: "Fill Duration", section: "animation", type: "slider", min: 0.25, max: 2.5, step: 0.05, unit: "s" },
+        { key: "wordStagger", label: "Word Stagger", section: "animation", type: "slider", min: 0, max: 0.5, step: 0.02, unit: "s" },
+        { key: "enableScaleAnim", label: "Subtle Scale Pop", section: "animation", type: "boolean" },
+        timingModeField,
+        ...buildTransformFields2(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        headline: "BOLD VISUAL IMPACT",
+        textDirection: "auto",
+        outlineColor: "#c4b5fd",
+        outlineWidth: 2,
+        fillColor: "#f8fafc",
+        useGradientFill: true,
+        alternatingWords: false,
+        fillDirection: "left",
+        fillDuration: 0.85,
+        wordStagger: 0.16,
+        enableScaleAnim: true,
+        timingMode: "stagger",
+        ...commonTransformDefaults,
+        widthPct: 90,
+        heightPct: 50,
+        ...commonAppearanceDefaults,
+        accentColor: "#a78bfa",
+        gradient: "linear-gradient(90deg, #c4b5fd 0%, #38bdf8 100%)",
+        bgOpacity: 0,
+        borderWidth: 0,
+        backdropBlur: 0,
+        ...commonTypographyDefaults,
+        fontFamily: 'Impact, "Plus Jakarta Sans", "Vazirmatn", sans-serif',
+        fontWeight: "900",
+        fontSize: 66,
+        lineHeight: 1.15,
+        letterSpacing: 1,
+        textAlign: "center",
+        textTransform: "uppercase",
+        textColor: "#ffffff",
+        ...commonAnimationDefaults,
+        totalDuration: 3,
+        entranceDuration: 0.9,
+        holdDuration: 1.6,
+        exitDuration: 0.5,
+        easing: "easeOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 08 — Dynamic Word Emphasis (4s / 120f) ─────────────────────────
+    {
+      id: "kinetic-word-emphasis",
+      name: "Dynamic Word Emphasis",
+      category: "Kinetic Typography",
+      description: "Emphasizes selected words with scale, color, underline draw, or highlight stroke without shifting surrounding layout.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 120,
+      compatibility: { kind: "overlay", allowedTrackTypes: ["motion"] },
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.6, durationSeconds: 4, backgroundStyle: "dark" },
+      parameterSchema: [
+        { key: "text", label: "Editable Sentence", section: "content", type: "textarea" },
+        {
+          key: "emphasisWords",
+          label: "Emphasized Words (CSV)",
+          section: "content",
+          type: "text",
+          placeholder: "unforgettable, stories",
+          description: "Words or 1-based positions (e.g. 2, 5) to emphasize."
+        },
+        dirField,
+        {
+          key: "emphasisStyle",
+          label: "Emphasis Style",
+          section: "appearance",
+          type: "select",
+          options: [
+            { label: "Scale + Color", value: "combo" },
+            { label: "Scale Only", value: "scale" },
+            { label: "Color Change", value: "color" },
+            { label: "Underline Draw", value: "underline" },
+            { label: "Background Highlight", value: "highlight" },
+            { label: "Bold Weight Boost", value: "weight" }
+          ]
+        },
+        { key: "emphasisColor", label: "Emphasis Color", section: "appearance", type: "color" },
+        { key: "emphasisScale", label: "Scale Amount", section: "transform", type: "slider", min: 1, max: 1.45, step: 0.02, unit: "\xD7" },
+        { key: "underlineThickness", label: "Underline Thickness", section: "appearance", type: "slider", min: 2, max: 10, step: 1, unit: "px" },
+        { key: "highlightPadding", label: "Highlight Padding", section: "appearance", type: "slider", min: 0, max: 14, step: 1, unit: "px" },
+        { key: "emphasisDuration", label: "Emphasis Duration", section: "animation", type: "slider", min: 0.2, max: 1.5, step: 0.05, unit: "s" },
+        { key: "emphasisOrder", label: "Emphasis Order", section: "animation", type: "select", options: ORDER_OPTIONS },
+        timingModeField,
+        ...buildTransformFields2(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        text: "Turn ordinary footage into unforgettable stories.",
+        emphasisWords: "ordinary, unforgettable",
+        textDirection: "auto",
+        emphasisStyle: "combo",
+        emphasisColor: "#fbbf24",
+        emphasisScale: 1.14,
+        underlineThickness: 4,
+        highlightPadding: 6,
+        emphasisDuration: 0.55,
+        emphasisOrder: "sequential",
+        timingMode: "stagger",
+        ...commonTransformDefaults,
+        widthPct: 84,
+        heightPct: 52,
+        ...commonAppearanceDefaults,
+        accentColor: "#fbbf24",
+        bgColor: "#0f172a",
+        bgOpacity: 0.45,
+        borderWidth: 0,
+        cornerRadius: 16,
+        backdropBlur: 8,
+        ...commonTypographyDefaults,
+        fontFamily: '"Plus Jakarta Sans", "Vazirmatn", Inter, sans-serif',
+        fontWeight: "600",
+        fontSize: 44,
+        lineHeight: 1.42,
+        letterSpacing: -0.3,
+        textAlign: "center",
+        textColor: "#f8fafc",
+        ...commonAnimationDefaults,
+        totalDuration: 4,
+        entranceDuration: 0.5,
+        holdDuration: 2.95,
+        exitDuration: 0.55,
+        stagger: 0.45,
+        easing: "overshoot"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    }
+  ];
+  const dedupeFields2 = (fields) => {
+    const seen = /* @__PURE__ */ new Set();
+    return fields.filter((field) => {
+      if (seen.has(field.key)) return false;
+      seen.add(field.key);
+      return true;
+    });
+  };
+  return rawPresets.map((preset) => ({
+    ...preset,
+    parameterSchema: dedupeFields2(preset.parameterSchema)
+  }));
+}
+
+// src/presets/transitionDefinitions.ts
+var EASE_OPTIONS2 = [
+  { label: "Linear", value: "linear" },
+  { label: "Ease In Out", value: "easeInOut" },
+  { label: "Ease Out Cubic", value: "easeOutCubic" },
+  { label: "Ease In Out Cubic", value: "easeInOutCubic" },
+  { label: "Overshoot", value: "overshoot" },
+  { label: "Spring", value: "spring" },
+  { label: "Bounce", value: "bounce" }
+];
+var DIR_4_OPTIONS2 = [
+  { label: "Left", value: "left" },
+  { label: "Right", value: "right" },
+  { label: "Up", value: "up" },
+  { label: "Down", value: "down" }
+];
+var SHAPE_OPTIONS = [
+  { label: "Circle", value: "circle" },
+  { label: "Ellipse", value: "ellipse" },
+  { label: "Rectangle", value: "rect" },
+  { label: "Rounded Rectangle", value: "roundedRect" },
+  { label: "Diamond", value: "diamond" }
+];
+var MORPH_SHAPE_OPTIONS = [
+  { label: "Circle", value: "circle" },
+  { label: "Rounded Square", value: "roundedRect" },
+  { label: "Diamond", value: "diamond" },
+  { label: "Square", value: "square" },
+  { label: "Hexagon", value: "hexagon" },
+  { label: "Star", value: "star" }
+];
+function createTransitionPresets(shared) {
+  const {
+    buildTransformFields: buildTransformFields2,
+    commonTransformDefaults,
+    commonAppearanceDefaults,
+    commonTypographyDefaults,
+    buildAnimationFields: buildAnimationFields2,
+    commonAnimationDefaults
+  } = shared;
+  const baseCompatibility = {
+    kind: "transition",
+    allowedTrackTypes: ["motion", "image", "video"],
+    attachesToBoundary: true
+  };
+  const reverseField = {
+    key: "reverseTransition",
+    label: "Reverse Transition",
+    section: "animation",
+    type: "boolean"
+  };
+  const freezeField = {
+    key: "freezeFallback",
+    label: "Freeze-Frame Handle Fallback",
+    section: "animation",
+    type: "boolean",
+    description: "Explicitly holds boundary frames when adjacent clip handles are too short."
+  };
+  const sharedTransformKeys = /* @__PURE__ */ new Set(["opacity"]);
+  const sharedAnimKeys = /* @__PURE__ */ new Set(["totalDuration", "easing", "bezierCurve", "overshoot", "durationBehavior"]);
+  const buildTransitionSharedFields = () => [
+    ...buildTransformFields2().filter((f) => sharedTransformKeys.has(f.key)),
+    ...buildAnimationFields2().filter((f) => sharedAnimKeys.has(f.key))
+  ];
+  const dedupeFields2 = (fields) => {
+    const seen = /* @__PURE__ */ new Set();
+    return fields.filter((field) => {
+      if (seen.has(field.key)) return false;
+      seen.add(field.key);
+      return true;
+    });
+  };
+  const rawPresets = [
+    // ── Preset 01 — Layered Panel Wipe (0.8s / 24f) ───────────────────────────
+    {
+      id: "trans-layered-panels",
+      name: "Layered Panel Wipe",
+      category: "Custom Transitions",
+      description: "Multi-layer staggered solid color panels sweeping across the cut to reveal the incoming clip.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 24,
+      compatibility: baseCompatibility,
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.48, durationSeconds: 2, isTransitionPreview: true },
+      parameterSchema: [
+        { key: "panelCount", label: "Panel Count", section: "content", type: "slider", min: 1, max: 5, step: 1 },
+        { key: "panelColors", label: "Panel Colors (CSV)", section: "appearance", type: "text", placeholder: "#4f46e5, #0ea5e9, #f8fafc" },
+        { key: "direction", label: "Direction", section: "animation", type: "select", options: DIR_4_OPTIONS2 },
+        { key: "panelAngle", label: "Panel Angle", section: "transform", type: "slider", min: -35, max: 35, step: 1, unit: "\xB0" },
+        { key: "panelWidthPct", label: "Panel Width", section: "transform", type: "slider", min: 40, max: 160, step: 5, unit: "%" },
+        { key: "panelStagger", label: "Panel Stagger", section: "animation", type: "slider", min: 0.03, max: 0.25, step: 0.01 },
+        { key: "panelGap", label: "Panel Gap", section: "appearance", type: "slider", min: 0, max: 24, step: 1, unit: "px" },
+        { key: "panelRadius", label: "Corner Radius", section: "appearance", type: "slider", min: 0, max: 40, step: 2, unit: "px" },
+        { key: "easing", label: "Easing", section: "animation", type: "select", options: EASE_OPTIONS2 },
+        reverseField,
+        freezeField,
+        ...buildTransitionSharedFields()
+      ],
+      defaultValues: {
+        panelCount: 3,
+        panelColors: "#1e1b4b, #6366f1, #38bdf8",
+        direction: "left",
+        panelAngle: 12,
+        panelWidthPct: 120,
+        panelStagger: 0.1,
+        panelGap: 0,
+        panelRadius: 0,
+        reverseTransition: false,
+        freezeFallback: true,
+        ...commonTransformDefaults,
+        widthPct: 100,
+        heightPct: 100,
+        ...commonAppearanceDefaults,
+        ...commonTypographyDefaults,
+        ...commonAnimationDefaults,
+        totalDuration: 0.8,
+        entranceDuration: 0.4,
+        holdDuration: 0,
+        exitDuration: 0.4,
+        easing: "easeInOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 02 — Push Slide (0.6s / 18f) ───────────────────────────────────
+    {
+      id: "trans-push-slide",
+      name: "Push Slide",
+      category: "Custom Transitions",
+      description: "Seamless two-clip push or cover slide with optional parallax, motion blur, edge shadow, and overshoot.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 18,
+      compatibility: baseCompatibility,
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.5, durationSeconds: 1.9, isTransitionPreview: true },
+      parameterSchema: [
+        {
+          key: "slideMode",
+          label: "Slide Mode",
+          section: "content",
+          type: "select",
+          options: [
+            { label: "Push (Both Move Together)", value: "push" },
+            { label: "Cover (Incoming Slides Over)", value: "cover" }
+          ]
+        },
+        { key: "direction", label: "Direction", section: "animation", type: "select", options: DIR_4_OPTIONS2 },
+        { key: "parallax", label: "Parallax Ratio", section: "animation", type: "slider", min: 0, max: 0.8, step: 0.05 },
+        { key: "motionBlur", label: "Motion Blur", section: "appearance", type: "slider", min: 0, max: 20, step: 1, unit: "px" },
+        { key: "edgeShadow", label: "Edge Shadow", section: "appearance", type: "slider", min: 0, max: 1, step: 0.05 },
+        { key: "overshoot", label: "Overshoot", section: "animation", type: "slider", min: 0, max: 0.6, step: 0.05 },
+        { key: "easing", label: "Easing", section: "animation", type: "select", options: EASE_OPTIONS2 },
+        reverseField,
+        freezeField,
+        ...buildTransitionSharedFields()
+      ],
+      defaultValues: {
+        slideMode: "push",
+        direction: "left",
+        parallax: 0.35,
+        motionBlur: 6,
+        edgeShadow: 0.55,
+        overshoot: 0,
+        reverseTransition: false,
+        freezeFallback: true,
+        ...commonTransformDefaults,
+        widthPct: 100,
+        heightPct: 100,
+        ...commonAppearanceDefaults,
+        ...commonTypographyDefaults,
+        ...commonAnimationDefaults,
+        totalDuration: 0.6,
+        entranceDuration: 0.3,
+        holdDuration: 0,
+        exitDuration: 0.3,
+        easing: "easeInOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 03 — Geometric Shape Reveal (0.8s / 24f) ───────────────────────
+    {
+      id: "trans-shape-reveal",
+      name: "Geometric Shape Reveal",
+      category: "Custom Transitions",
+      description: "Aspect-ratio-safe expanding or contracting circle, ellipse, rectangle, rounded rectangle, or diamond mask.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 24,
+      compatibility: baseCompatibility,
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.5, durationSeconds: 2, isTransitionPreview: true },
+      parameterSchema: [
+        { key: "maskShape", label: "Mask Shape", section: "content", type: "select", options: SHAPE_OPTIONS },
+        { key: "originX", label: "Origin X", section: "transform", type: "slider", min: 0, max: 100, step: 1, unit: "%" },
+        { key: "originY", label: "Origin Y", section: "transform", type: "slider", min: 0, max: 100, step: 1, unit: "%" },
+        { key: "shapeRotation", label: "Rotation", section: "transform", type: "slider", min: -180, max: 180, step: 2, unit: "\xB0" },
+        { key: "initialScale", label: "Initial Scale", section: "animation", type: "slider", min: 0, max: 0.8, step: 0.02 },
+        { key: "finalScale", label: "Final Scale", section: "animation", type: "slider", min: 1, max: 2.2, step: 0.05 },
+        { key: "edgeFeather", label: "Edge Feathering", section: "appearance", type: "slider", min: 0, max: 40, step: 1, unit: "px" },
+        { key: "showBorder", label: "Show Accent Border", section: "appearance", type: "boolean" },
+        { key: "borderStrokeWidth", label: "Border Width", section: "appearance", type: "slider", min: 1, max: 14, step: 1, unit: "px", showWhen: { key: "showBorder", equals: true } },
+        { key: "borderStrokeColor", label: "Border Color", section: "appearance", type: "color", showWhen: { key: "showBorder", equals: true } },
+        { key: "invertReveal", label: "Inverted Reveal", section: "content", type: "boolean" },
+        { key: "easing", label: "Reveal Easing", section: "animation", type: "select", options: EASE_OPTIONS2 },
+        { key: "accentColor", label: "Border Glow Color", section: "appearance", brandKey: "accentColor", type: "color", showWhen: { key: "showBorder", equals: true } },
+        reverseField,
+        freezeField,
+        ...buildTransitionSharedFields()
+      ],
+      defaultValues: {
+        maskShape: "diamond",
+        originX: 50,
+        originY: 50,
+        shapeRotation: 0,
+        initialScale: 0,
+        finalScale: 1.5,
+        edgeFeather: 0,
+        showBorder: true,
+        borderStrokeWidth: 4,
+        borderStrokeColor: "#e0e7ff",
+        invertReveal: false,
+        reverseTransition: false,
+        freezeFallback: true,
+        ...commonTransformDefaults,
+        widthPct: 100,
+        heightPct: 100,
+        ...commonAppearanceDefaults,
+        accentColor: "#818cf8",
+        ...commonTypographyDefaults,
+        ...commonAnimationDefaults,
+        totalDuration: 0.8,
+        entranceDuration: 0.4,
+        holdDuration: 0,
+        exitDuration: 0.4,
+        easing: "easeInOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 04 — Zoom Blur (0.5s / 15f) ────────────────────────────────────
+    {
+      id: "trans-zoom-blur",
+      name: "Zoom Blur",
+      category: "Custom Transitions",
+      description: "Zooms outgoing clip toward a focal point with peak blur, crossfading into incoming clip settling to 1\xD7.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 15,
+      compatibility: baseCompatibility,
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.5, durationSeconds: 1.8, isTransitionPreview: true },
+      parameterSchema: [
+        {
+          key: "zoomDirection",
+          label: "Zoom Direction",
+          section: "content",
+          type: "select",
+          options: [
+            { label: "Zoom In", value: "in" },
+            { label: "Zoom Out", value: "out" }
+          ]
+        },
+        { key: "zoomIntensity", label: "Zoom Intensity", section: "animation", type: "slider", min: 1.1, max: 2.2, step: 0.05, unit: "\xD7" },
+        { key: "incomingZoom", label: "Incoming Zoom Amount", section: "animation", type: "slider", min: 0.65, max: 1.6, step: 0.05, unit: "\xD7" },
+        { key: "focalX", label: "Focal Point X", section: "transform", type: "slider", min: 10, max: 90, step: 1, unit: "%" },
+        { key: "focalY", label: "Focal Point Y", section: "transform", type: "slider", min: 10, max: 90, step: 1, unit: "%" },
+        { key: "blurIntensity", label: "Blur Intensity", section: "appearance", type: "slider", min: 0, max: 32, step: 1, unit: "px" },
+        { key: "crossfadeMidpoint", label: "Crossfade Midpoint", section: "animation", type: "slider", min: 0.25, max: 0.75, step: 0.05 },
+        { key: "easing", label: "Easing", section: "animation", type: "select", options: EASE_OPTIONS2 },
+        reverseField,
+        freezeField,
+        ...buildTransitionSharedFields()
+      ],
+      defaultValues: {
+        zoomDirection: "in",
+        zoomIntensity: 1.48,
+        incomingZoom: 0.78,
+        focalX: 50,
+        focalY: 50,
+        blurIntensity: 16,
+        crossfadeMidpoint: 0.5,
+        reverseTransition: false,
+        freezeFallback: true,
+        ...commonTransformDefaults,
+        widthPct: 100,
+        heightPct: 100,
+        ...commonAppearanceDefaults,
+        ...commonTypographyDefaults,
+        ...commonAnimationDefaults,
+        totalDuration: 0.5,
+        entranceDuration: 0.25,
+        holdDuration: 0,
+        exitDuration: 0.25,
+        easing: "easeInOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 05 — Whip Pan (0.4s / 12f) ─────────────────────────────────────
+    {
+      id: "trans-whip-pan",
+      name: "Whip Pan",
+      category: "Custom Transitions",
+      description: "Rapid camera pan whipping outgoing clip out and incoming clip in seamlessly with speed blur and slight roll.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 12,
+      compatibility: baseCompatibility,
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.5, durationSeconds: 1.7, isTransitionPreview: true },
+      parameterSchema: [
+        { key: "direction", label: "Pan Direction", section: "content", type: "select", options: DIR_4_OPTIONS2 },
+        { key: "motionBlur", label: "Motion Blur Intensity", section: "appearance", type: "slider", min: 0, max: 28, step: 1, unit: "px" },
+        { key: "cameraRoll", label: "Camera Rotation", section: "transform", type: "slider", min: -12, max: 12, step: 0.5, unit: "\xB0" },
+        { key: "panMidpoint", label: "Transition Midpoint", section: "animation", type: "slider", min: 0.3, max: 0.7, step: 0.05 },
+        { key: "easing", label: "Speed Curve", section: "animation", type: "select", options: EASE_OPTIONS2 },
+        reverseField,
+        freezeField,
+        ...buildTransitionSharedFields()
+      ],
+      defaultValues: {
+        direction: "left",
+        motionBlur: 18,
+        cameraRoll: 2.5,
+        panMidpoint: 0.5,
+        reverseTransition: false,
+        freezeFallback: true,
+        ...commonTransformDefaults,
+        widthPct: 100,
+        heightPct: 100,
+        ...commonAppearanceDefaults,
+        ...commonTypographyDefaults,
+        ...commonAnimationDefaults,
+        totalDuration: 0.4,
+        entranceDuration: 0.2,
+        holdDuration: 0,
+        exitDuration: 0.2,
+        easing: "easeInOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 06 — Paper Tear (1.0s / 30f) ───────────────────────────────────
+    {
+      id: "trans-paper-tear",
+      name: "Paper Tear",
+      category: "Custom Transitions",
+      description: "Deterministic torn-paper edge reveal with paper backing strip, grain texture option, and realistic edge shadow.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 30,
+      compatibility: baseCompatibility,
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.5, durationSeconds: 2.2, isTransitionPreview: true },
+      parameterSchema: [
+        { key: "direction", label: "Tear Direction", section: "animation", type: "select", options: DIR_4_OPTIONS2 },
+        { key: "edgeRoughness", label: "Edge Roughness", section: "appearance", type: "slider", min: 0, max: 1, step: 0.05 },
+        { key: "tearAmplitude", label: "Tear Amplitude", section: "appearance", type: "slider", min: 1, max: 14, step: 0.5, unit: "%" },
+        { key: "edgeThickness", label: "Paper Edge Thickness", section: "appearance", type: "slider", min: 0, max: 12, step: 0.5, unit: "%" },
+        { key: "paperColor", label: "Paper Color", section: "appearance", type: "color" },
+        { key: "showPaperTexture", label: "Paper Grain Texture", section: "appearance", type: "boolean" },
+        { key: "shadowStrength", label: "Edge Shadow Intensity", section: "appearance", type: "slider", min: 0, max: 1, step: 0.05 },
+        { key: "randomSeed", label: "Random Seed", section: "content", type: "number", min: 1, max: 9999, step: 1 },
+        { key: "easing", label: "Easing", section: "animation", type: "select", options: EASE_OPTIONS2 },
+        reverseField,
+        freezeField,
+        ...buildTransitionSharedFields()
+      ],
+      defaultValues: {
+        direction: "left",
+        edgeRoughness: 0.65,
+        tearAmplitude: 5.5,
+        edgeThickness: 3.2,
+        paperColor: "#f5f0e6",
+        showPaperTexture: true,
+        shadowStrength: 0.65,
+        randomSeed: 17,
+        reverseTransition: false,
+        freezeFallback: true,
+        ...commonTransformDefaults,
+        widthPct: 100,
+        heightPct: 100,
+        ...commonAppearanceDefaults,
+        ...commonTypographyDefaults,
+        ...commonAnimationDefaults,
+        totalDuration: 1,
+        entranceDuration: 0.5,
+        holdDuration: 0,
+        exitDuration: 0.5,
+        easing: "easeInOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 07 — Mosaic Tile Reveal (0.9s / 27f) ───────────────────────────
+    {
+      id: "trans-mosaic-tiles",
+      name: "Mosaic Tile Reveal",
+      category: "Custom Transitions",
+      description: "Grid-based tile reveal with sequential, diagonal, radial, or seeded random flip/scale/fade animations.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 27,
+      compatibility: baseCompatibility,
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.52, durationSeconds: 2.1, isTransitionPreview: true },
+      parameterSchema: [
+        { key: "gridRows", label: "Grid Rows", section: "content", type: "slider", min: 2, max: 8, step: 1 },
+        { key: "gridCols", label: "Grid Columns", section: "content", type: "slider", min: 2, max: 10, step: 1 },
+        {
+          key: "tileOrder",
+          label: "Tile Reveal Order",
+          section: "animation",
+          type: "select",
+          options: [
+            { label: "Diagonal Wave", value: "diagonal" },
+            { label: "Sequential", value: "sequential" },
+            { label: "Radial Center-Out", value: "radial" },
+            { label: "Seeded Random", value: "random" }
+          ]
+        },
+        {
+          key: "tileAnim",
+          label: "Tile Animation Type",
+          section: "animation",
+          type: "select",
+          options: [
+            { label: "Scale Pop", value: "scale" },
+            { label: "3D Flip", value: "flip" },
+            { label: "Fade", value: "fade" }
+          ]
+        },
+        { key: "tileGap", label: "Tile Gap", section: "appearance", type: "slider", min: 0, max: 8, step: 1, unit: "px" },
+        { key: "tileRadius", label: "Tile Corner Radius", section: "appearance", type: "slider", min: 0, max: 20, step: 1, unit: "px" },
+        { key: "randomSeed", label: "Random Seed", section: "content", type: "number", min: 1, max: 9999, step: 1, showWhen: { key: "tileOrder", equals: "random" } },
+        { key: "easing", label: "Easing", section: "animation", type: "select", options: EASE_OPTIONS2 },
+        reverseField,
+        freezeField,
+        ...buildTransitionSharedFields()
+      ],
+      defaultValues: {
+        gridRows: 4,
+        gridCols: 6,
+        tileOrder: "diagonal",
+        tileAnim: "flip",
+        tileGap: 0,
+        tileRadius: 0,
+        randomSeed: 29,
+        reverseTransition: false,
+        freezeFallback: true,
+        ...commonTransformDefaults,
+        widthPct: 100,
+        heightPct: 100,
+        ...commonAppearanceDefaults,
+        ...commonTypographyDefaults,
+        ...commonAnimationDefaults,
+        totalDuration: 0.9,
+        entranceDuration: 0.45,
+        holdDuration: 0,
+        exitDuration: 0.45,
+        easing: "easeOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 08 — Shape Morph (1.0s / 30f) ──────────────────────────────────
+    {
+      id: "trans-shape-morph",
+      name: "Shape Morph",
+      category: "Custom Transitions",
+      description: "Morphs a bold geometric shape across the frame, switching seamlessly to the incoming clip at full coverage.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 30,
+      compatibility: baseCompatibility,
+      mediaSlots: [],
+      previewConfig: { posterFrameRatio: 0.5, durationSeconds: 2.2, isTransitionPreview: true },
+      parameterSchema: [
+        { key: "startShape", label: "Starting Shape", section: "content", type: "select", options: MORPH_SHAPE_OPTIONS },
+        { key: "endShape", label: "Ending Shape", section: "content", type: "select", options: MORPH_SHAPE_OPTIONS },
+        { key: "shapeColor", label: "Shape Fill Color", section: "appearance", type: "color" },
+        { key: "useGradient", label: "Use Gradient Fill", section: "appearance", type: "boolean" },
+        { key: "multiLayer", label: "Dual Shape Layers", section: "appearance", type: "boolean" },
+        { key: "morphRotation", label: "Rotation Spin", section: "transform", type: "slider", min: -180, max: 180, step: 5, unit: "\xB0" },
+        { key: "holdRatio", label: "Cover Hold Ratio", section: "animation", type: "slider", min: 0.05, max: 0.35, step: 0.05 },
+        { key: "easing", label: "Easing", section: "animation", type: "select", options: EASE_OPTIONS2 },
+        { key: "accentColor", label: "Accent / Layer Color", section: "appearance", brandKey: "accentColor", type: "color" },
+        reverseField,
+        freezeField,
+        ...buildTransitionSharedFields()
+      ],
+      defaultValues: {
+        startShape: "circle",
+        endShape: "diamond",
+        shapeColor: "#4f46e5",
+        useGradient: true,
+        multiLayer: true,
+        morphRotation: 65,
+        holdRatio: 0.14,
+        reverseTransition: false,
+        freezeFallback: true,
+        ...commonTransformDefaults,
+        widthPct: 100,
+        heightPct: 100,
+        ...commonAppearanceDefaults,
+        gradient: "linear-gradient(135deg, #4f46e5 0%, #38bdf8 100%)",
+        accentColor: "#38bdf8",
+        ...commonTypographyDefaults,
+        ...commonAnimationDefaults,
+        totalDuration: 1,
+        entranceDuration: 0.45,
+        holdDuration: 0.1,
+        exitDuration: 0.45,
+        easing: "easeInOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    }
+  ];
+  return rawPresets.map((preset) => ({
+    ...preset,
+    parameterSchema: dedupeFields2(preset.parameterSchema)
+  }));
+}
+
+// src/presets/chapterDefinitions.ts
+var PRESENTATION_MODE_OPTIONS = [
+  { label: "Full-Frame Chapter Card", value: "card" },
+  { label: "Transparent Overlay", value: "overlay" }
+];
+var TEXT_DIRECTION_OPTIONS3 = [
+  { label: "Auto (Detect Persian / Arabic)", value: "auto" },
+  { label: "Left to Right (LTR)", value: "ltr" },
+  { label: "Right to Left (RTL)", value: "rtl" }
+];
+var REVEAL_DIRECTION_OPTIONS2 = [
+  { label: "Slide Up", value: "up" },
+  { label: "Slide Down", value: "down" },
+  { label: "From Left", value: "left" },
+  { label: "From Right", value: "right" }
+];
+function buildSharedChapterContentFields(options) {
+  const fields = [
+    {
+      key: "presentationMode",
+      label: "Presentation Mode",
+      section: "content",
+      type: "select",
+      options: PRESENTATION_MODE_OPTIONS,
+      description: "Render as a full-canvas chapter card or transparent overlay over footage."
+    },
+    { key: "chapterPrefix", label: "Chapter Prefix", section: "content", type: "text", placeholder: "e.g. CHAPTER, PART, SECTION" },
+    { key: "chapterNumber", label: "Chapter Number", section: "content", type: "text", placeholder: "e.g. 01" },
+    { key: "title", label: "Main Title", section: "content", type: "textarea" },
+    { key: "subtitle", label: "Subtitle (Optional)", section: "content", type: "textarea" },
+    {
+      key: "textDirection",
+      label: "Text Direction",
+      section: "content",
+      type: "select",
+      options: TEXT_DIRECTION_OPTIONS3
+    }
+  ];
+  if (!options?.hideBgMedia) {
+    fields.push({
+      key: "bgMedia",
+      label: "Background Media (Optional)",
+      section: "content",
+      type: "media",
+      mediaAccept: "any",
+      description: "Optional image or video backdrop for card or ambient overlay mode."
+    });
+  }
+  fields.push(
+    {
+      key: "logoMedia",
+      label: "Logo / Badge (Optional)",
+      section: "content",
+      type: "media",
+      mediaAccept: "image",
+      description: "Optional transparent brand mark or emblem."
+    },
+    {
+      key: "logoSize",
+      label: "Logo Size",
+      section: "transform",
+      type: "slider",
+      min: 18,
+      max: 96,
+      step: 2,
+      unit: "px"
+    },
+    {
+      key: "safeAreaPct",
+      label: "Safe-Area Margin",
+      section: "transform",
+      type: "slider",
+      min: 3,
+      max: 16,
+      step: 0.5,
+      unit: "%"
+    }
+  );
+  return fields;
+}
+function buildIndependentChapterTypographyFields() {
+  return [
+    // Prefix typography
+    {
+      key: "prefixFontFamily",
+      label: "Prefix Font Family",
+      section: "typography",
+      type: "select",
+      options: DEFAULT_FONT_FAMILY_OPTIONS
+    },
+    {
+      key: "prefixFontWeight",
+      label: "Prefix Font Weight",
+      section: "typography",
+      type: "select",
+      options: DEFAULT_FONT_WEIGHT_OPTIONS
+    },
+    {
+      key: "prefixFontSize",
+      label: "Prefix Font Size",
+      section: "typography",
+      type: "slider",
+      min: 9,
+      max: 42,
+      step: 1,
+      unit: "px"
+    },
+    { key: "prefixColor", label: "Prefix Color", section: "typography", type: "color" },
+    {
+      key: "prefixLetterSpacing",
+      label: "Prefix Letter Spacing",
+      section: "typography",
+      type: "slider",
+      min: -2,
+      max: 12,
+      step: 0.25,
+      unit: "px"
+    },
+    // Chapter Number typography
+    {
+      key: "numberFontFamily",
+      label: "Number Font Family",
+      section: "typography",
+      type: "select",
+      options: DEFAULT_FONT_FAMILY_OPTIONS
+    },
+    {
+      key: "numberFontWeight",
+      label: "Number Font Weight",
+      section: "typography",
+      type: "select",
+      options: DEFAULT_FONT_WEIGHT_OPTIONS
+    },
+    {
+      key: "numberFontSize",
+      label: "Number Font Size",
+      section: "typography",
+      type: "slider",
+      min: 10,
+      max: 240,
+      step: 2,
+      unit: "px"
+    },
+    { key: "numberColor", label: "Number Color", section: "typography", type: "color" },
+    // Subtitle typography
+    {
+      key: "subtitleFontFamily",
+      label: "Subtitle Font Family",
+      section: "typography",
+      type: "select",
+      options: DEFAULT_FONT_FAMILY_OPTIONS
+    },
+    {
+      key: "subtitleFontWeight",
+      label: "Subtitle Font Weight",
+      section: "typography",
+      type: "select",
+      options: DEFAULT_FONT_WEIGHT_OPTIONS
+    },
+    {
+      key: "subtitleFontSize",
+      label: "Subtitle Font Size",
+      section: "typography",
+      type: "slider",
+      min: 10,
+      max: 44,
+      step: 1,
+      unit: "px"
+    },
+    { key: "subtitleColor", label: "Subtitle Color", section: "typography", type: "color" },
+    {
+      key: "subtitleLineHeight",
+      label: "Subtitle Line Height",
+      section: "typography",
+      type: "slider",
+      min: 1,
+      max: 2,
+      step: 0.05
+    }
+  ];
+}
+var SHARED_CHAPTER_TYPOGRAPHY_DEFAULTS = {
+  prefixFontFamily: "Inter, system-ui, -apple-system, sans-serif",
+  prefixFontWeight: "700",
+  prefixFontSize: 15,
+  prefixColor: "#a490c2",
+  prefixLetterSpacing: 3.2,
+  numberFontFamily: '"Space Grotesk", Inter, system-ui, sans-serif',
+  numberFontWeight: "800",
+  numberFontSize: 18,
+  numberColor: "#f8fafc",
+  subtitleFontFamily: "Inter, system-ui, -apple-system, sans-serif",
+  subtitleFontWeight: "400",
+  subtitleFontSize: 20,
+  subtitleColor: "#cbd5e1",
+  subtitleLineHeight: 1.4
+};
+function createChapterPresets(shared) {
+  const {
+    buildTransformFields: buildTransformFields2,
+    commonTransformDefaults,
+    buildAppearanceFields: buildAppearanceFields2,
+    commonAppearanceDefaults,
+    buildTypographyFields: buildTypographyFields2,
+    commonTypographyDefaults,
+    buildAnimationFields: buildAnimationFields2,
+    commonAnimationDefaults
+  } = shared;
+  const overlayCompatibility = {
+    kind: "overlay",
+    allowedTrackTypes: ["motion"]
+  };
+  const cardCompatibility = {
+    kind: "composition",
+    allowedTrackTypes: ["motion"]
+  };
+  const dedupeFields2 = (fields) => {
+    const seen = /* @__PURE__ */ new Set();
+    return fields.filter((field) => {
+      if (seen.has(field.key)) return false;
+      seen.add(field.key);
+      return true;
+    });
+  };
+  const rawPresets = [
+    // ── Preset 01 — Minimal Editorial (4.0s / 120f) ──────────────────────────
+    {
+      id: "chapter-minimal-editorial",
+      name: "Minimal Editorial",
+      category: "Chapter Titles",
+      description: "Clean editorial chapter layout animating prefix label, accent line, masked headline, and subtitle in sequence.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 120,
+      compatibility: cardCompatibility,
+      mediaSlots: [
+        { key: "bgMedia", label: "Background Media", accept: "any" },
+        { key: "logoMedia", label: "Logo", accept: "image" }
+      ],
+      previewConfig: { posterFrameRatio: 0.45, durationSeconds: 3.8, backgroundStyle: "dark" },
+      parameterSchema: [
+        ...buildSharedChapterContentFields(),
+        {
+          key: "verticalSpacing",
+          label: "Vertical Spacing",
+          section: "transform",
+          type: "slider",
+          min: 4,
+          max: 36,
+          step: 1,
+          unit: "px"
+        },
+        {
+          key: "accentLineWidth",
+          label: "Accent Line Width",
+          section: "appearance",
+          type: "slider",
+          min: 24,
+          max: 320,
+          step: 4,
+          unit: "px"
+        },
+        {
+          key: "accentLineThickness",
+          label: "Accent Line Thickness",
+          section: "appearance",
+          type: "slider",
+          min: 1,
+          max: 8,
+          step: 0.5,
+          unit: "px"
+        },
+        {
+          key: "revealDirection",
+          label: "Title Reveal Direction",
+          section: "animation",
+          type: "select",
+          options: REVEAL_DIRECTION_OPTIONS2
+        },
+        ...buildTransformFields2(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildIndependentChapterTypographyFields(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        presentationMode: "card",
+        chapterPrefix: "CHAPTER",
+        chapterNumber: "01",
+        title: "Designing With Restraint",
+        subtitle: "Precision spacing, subtle hierarchy, and deliberate pacing",
+        textDirection: "auto",
+        bgMedia: "",
+        logoMedia: "",
+        logoSize: 32,
+        safeAreaPct: 8,
+        verticalSpacing: 14,
+        accentLineWidth: 96,
+        accentLineThickness: 3,
+        revealDirection: "up",
+        ...commonTransformDefaults,
+        widthPct: 88,
+        heightPct: 76,
+        alignment: "left",
+        ...commonAppearanceDefaults,
+        accentColor: "#a490c2",
+        gradient: "linear-gradient(145deg, #0f111a 0%, #1b162d 55%, #2b1e3e 100%)",
+        bgColor: "#0f111a",
+        bgOpacity: 0.96,
+        borderWidth: 0,
+        cornerRadius: 0,
+        shadowStrength: 0,
+        backdropBlur: 0,
+        ...commonTypographyDefaults,
+        fontFamily: '"Playfair Display", Georgia, serif',
+        fontWeight: "700",
+        fontSize: 54,
+        lineHeight: 1.12,
+        letterSpacing: -0.5,
+        textAlign: "left",
+        textColor: "#f8fafc",
+        ...SHARED_CHAPTER_TYPOGRAPHY_DEFAULTS,
+        ...commonAnimationDefaults,
+        totalDuration: 4,
+        entranceDuration: 0.95,
+        holdDuration: 2.35,
+        exitDuration: 0.7,
+        stagger: 0.14,
+        direction: "up",
+        easing: "easeOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 02 — Oversized Chapter Number (4.0s / 120f) ───────────────────
+    {
+      id: "chapter-oversized-number",
+      name: "Oversized Chapter Number",
+      category: "Chapter Titles",
+      description: "Monumental chapter numeral layered behind or beside the main headline with opposing kinetic entrances.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 120,
+      compatibility: cardCompatibility,
+      mediaSlots: [
+        { key: "bgMedia", label: "Background Media", accept: "any" },
+        { key: "logoMedia", label: "Logo", accept: "image" }
+      ],
+      previewConfig: { posterFrameRatio: 0.48, durationSeconds: 3.8, backgroundStyle: "dark" },
+      parameterSchema: [
+        ...buildSharedChapterContentFields(),
+        {
+          key: "numberPadding",
+          label: "Number Formatting",
+          section: "content",
+          type: "select",
+          options: [
+            { label: "2 Digits (01, 02)", value: "2digit" },
+            { label: "3 Digits (001, 002)", value: "3digit" },
+            { label: "As Typed (No Pad)", value: "none" }
+          ]
+        },
+        {
+          key: "numberLayering",
+          label: "Number Layering",
+          section: "transform",
+          type: "select",
+          options: [
+            { label: "Behind Headline", value: "behind" },
+            { label: "Beside Headline", value: "beside" }
+          ]
+        },
+        {
+          key: "numberOffsetX",
+          label: "Number Offset X",
+          section: "transform",
+          type: "slider",
+          min: -40,
+          max: 40,
+          step: 1,
+          unit: "%"
+        },
+        {
+          key: "numberOffsetY",
+          label: "Number Offset Y",
+          section: "transform",
+          type: "slider",
+          min: -40,
+          max: 40,
+          step: 1,
+          unit: "%"
+        },
+        {
+          key: "numberStyle",
+          label: "Number Fill Style",
+          section: "appearance",
+          type: "select",
+          options: [
+            { label: "Outlined Stroke Only", value: "outlined" },
+            { label: "Solid Fill", value: "solid" },
+            { label: "Solid + Outline", value: "both" }
+          ]
+        },
+        {
+          key: "numberOpacity",
+          label: "Number Opacity",
+          section: "appearance",
+          type: "slider",
+          min: 0.08,
+          max: 1,
+          step: 0.02
+        },
+        {
+          key: "numberStrokeWidth",
+          label: "Number Stroke Width",
+          section: "appearance",
+          type: "slider",
+          min: 0,
+          max: 8,
+          step: 0.25,
+          unit: "px"
+        },
+        ...buildTransformFields2(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildIndependentChapterTypographyFields(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        presentationMode: "card",
+        chapterPrefix: "PART",
+        chapterNumber: "2",
+        numberPadding: "2digit",
+        title: "Momentum & Scale",
+        subtitle: "Building visual systems that carry narrative weight",
+        textDirection: "auto",
+        bgMedia: "",
+        logoMedia: "",
+        logoSize: 30,
+        safeAreaPct: 7,
+        numberLayering: "behind",
+        numberOffsetX: -12,
+        numberOffsetY: -6,
+        numberStyle: "outlined",
+        numberOpacity: 0.34,
+        numberStrokeWidth: 2.5,
+        ...commonTransformDefaults,
+        widthPct: 88,
+        heightPct: 80,
+        alignment: "center",
+        ...commonAppearanceDefaults,
+        accentColor: "#818cf8",
+        gradient: "linear-gradient(135deg, #111827 0%, #1e1b4b 100%)",
+        bgColor: "#0f172a",
+        bgOpacity: 0.96,
+        borderWidth: 0,
+        cornerRadius: 0,
+        shadowStrength: 0,
+        ...commonTypographyDefaults,
+        fontFamily: '"Space Grotesk", Inter, sans-serif',
+        fontWeight: "800",
+        fontSize: 52,
+        lineHeight: 1.1,
+        textAlign: "center",
+        textColor: "#f8fafc",
+        ...SHARED_CHAPTER_TYPOGRAPHY_DEFAULTS,
+        numberFontSize: 210,
+        numberColor: "#a5b4fc",
+        prefixColor: "#818cf8",
+        ...commonAnimationDefaults,
+        totalDuration: 4,
+        entranceDuration: 0.9,
+        holdDuration: 2.4,
+        exitDuration: 0.7,
+        direction: "right",
+        travelDistance: 52,
+        overshoot: 0.35,
+        easing: "overshoot"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 03 — Cinematic Chapter (5.0s / 150f) ──────────────────────────
+    {
+      id: "chapter-cinematic",
+      name: "Cinematic Chapter",
+      category: "Chapter Titles",
+      description: "Atmospheric widescreen chapter title with configurable backdrop dimming, blur, vignette, letterbox bars, and tracking animation.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 150,
+      compatibility: overlayCompatibility,
+      mediaSlots: [
+        { key: "bgMedia", label: "Background Media", accept: "any" },
+        { key: "logoMedia", label: "Logo", accept: "image" }
+      ],
+      previewConfig: { posterFrameRatio: 0.5, durationSeconds: 4.2, backgroundStyle: "media" },
+      parameterSchema: [
+        ...buildSharedChapterContentFields(),
+        {
+          key: "bgDimming",
+          label: "Background Dimming",
+          section: "appearance",
+          type: "slider",
+          min: 0,
+          max: 0.95,
+          step: 0.05
+        },
+        {
+          key: "showVignette",
+          label: "Cinematic Vignette",
+          section: "appearance",
+          type: "boolean"
+        },
+        {
+          key: "showSeparatorLine",
+          label: "Horizontal Separator Line",
+          section: "appearance",
+          type: "boolean"
+        },
+        {
+          key: "letterboxBars",
+          label: "Cinema Letterbox Bars",
+          section: "appearance",
+          type: "boolean"
+        },
+        {
+          key: "letterboxHeightPct",
+          label: "Letterbox Bar Height",
+          section: "appearance",
+          type: "slider",
+          min: 4,
+          max: 16,
+          step: 0.5,
+          unit: "%",
+          showWhen: { key: "letterboxBars", equals: true }
+        },
+        {
+          key: "letterSpacingDelta",
+          label: "Tracking Expansion",
+          section: "animation",
+          type: "slider",
+          min: 0,
+          max: 14,
+          step: 0.5,
+          unit: "px"
+        },
+        ...buildTransformFields2(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildIndependentChapterTypographyFields(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        presentationMode: "overlay",
+        chapterPrefix: "ACT",
+        chapterNumber: "III",
+        title: "THE QUIET HORIZON",
+        subtitle: "Where light meets natural atmosphere",
+        textDirection: "auto",
+        bgMedia: "",
+        logoMedia: "",
+        logoSize: 34,
+        safeAreaPct: 9,
+        bgDimming: 0.52,
+        showVignette: true,
+        showSeparatorLine: true,
+        letterboxBars: true,
+        letterboxHeightPct: 9,
+        letterSpacingDelta: 5,
+        ...commonTransformDefaults,
+        widthPct: 86,
+        heightPct: 74,
+        alignment: "center",
+        ...commonAppearanceDefaults,
+        accentColor: "#e2e8f0",
+        gradient: "linear-gradient(180deg, rgba(15,23,42,0.75) 0%, rgba(15,23,42,0.92) 100%)",
+        bgColor: "#090d16",
+        bgOpacity: 0.85,
+        borderWidth: 0,
+        cornerRadius: 0,
+        backdropBlur: 3,
+        shadowStrength: 0.6,
+        ...commonTypographyDefaults,
+        fontFamily: '"Playfair Display", Georgia, serif',
+        fontWeight: "600",
+        fontSize: 48,
+        letterSpacing: 3,
+        textAlign: "center",
+        textTransform: "uppercase",
+        textColor: "#f8fafc",
+        ...SHARED_CHAPTER_TYPOGRAPHY_DEFAULTS,
+        prefixColor: "#cbd5e1",
+        numberColor: "#f8fafc",
+        ...commonAnimationDefaults,
+        totalDuration: 5,
+        entranceDuration: 1.3,
+        holdDuration: 2.7,
+        exitDuration: 1,
+        direction: "up",
+        travelDistance: 22,
+        easing: "easeInOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 04 — Floating Chapter Panel (4.0s / 120f) ─────────────────────
+    {
+      id: "chapter-floating-panel",
+      name: "Floating Chapter Panel",
+      category: "Chapter Titles",
+      description: "Positionable glassmorphic or solid floating card over footage with smooth scale-in and staggered chapter details.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 120,
+      compatibility: overlayCompatibility,
+      mediaSlots: [
+        { key: "bgMedia", label: "Background Media", accept: "any" },
+        { key: "logoMedia", label: "Logo", accept: "image" }
+      ],
+      previewConfig: { posterFrameRatio: 0.48, durationSeconds: 3.6, backgroundStyle: "media" },
+      parameterSchema: [
+        ...buildSharedChapterContentFields(),
+        {
+          key: "panelPadding",
+          label: "Panel Padding",
+          section: "transform",
+          type: "slider",
+          min: 12,
+          max: 48,
+          step: 2,
+          unit: "px"
+        },
+        {
+          key: "panelStartScale",
+          label: "Entrance Start Scale",
+          section: "animation",
+          type: "slider",
+          min: 0.6,
+          max: 1.1,
+          step: 0.02,
+          unit: "\xD7"
+        },
+        {
+          key: "useGradientBg",
+          label: "Use Gradient Surface",
+          section: "appearance",
+          type: "boolean"
+        },
+        ...buildTransformFields2(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildIndependentChapterTypographyFields(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        presentationMode: "overlay",
+        chapterPrefix: "SECTION",
+        chapterNumber: "04",
+        title: "Production Workflow",
+        subtitle: "From rough assembly to final color delivery",
+        textDirection: "auto",
+        bgMedia: "",
+        logoMedia: "",
+        logoSize: 28,
+        safeAreaPct: 6,
+        panelPadding: 24,
+        panelStartScale: 0.88,
+        useGradientBg: true,
+        ...commonTransformDefaults,
+        posX: 0,
+        posY: 0,
+        widthPct: 64,
+        heightPct: 44,
+        alignment: "bottom-left",
+        ...commonAppearanceDefaults,
+        accentColor: "#38bdf8",
+        gradient: "linear-gradient(135deg, rgba(15,23,42,0.92) 0%, rgba(30,41,59,0.86) 100%)",
+        bgColor: "#0f172a",
+        bgOpacity: 0.86,
+        borderColor: "#38bdf8",
+        borderWidth: 1.5,
+        cornerRadius: 18,
+        shadowStrength: 0.72,
+        backdropBlur: 14,
+        ...commonTypographyDefaults,
+        fontFamily: '"Plus Jakarta Sans", Inter, sans-serif',
+        fontWeight: "700",
+        fontSize: 34,
+        lineHeight: 1.15,
+        textAlign: "left",
+        textColor: "#f8fafc",
+        ...SHARED_CHAPTER_TYPOGRAPHY_DEFAULTS,
+        prefixColor: "#38bdf8",
+        numberColor: "#f8fafc",
+        subtitleFontSize: 16,
+        ...commonAnimationDefaults,
+        totalDuration: 4,
+        entranceDuration: 0.75,
+        holdDuration: 2.65,
+        exitDuration: 0.6,
+        stagger: 0.12,
+        direction: "up",
+        travelDistance: 36,
+        easing: "easeOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 05 — Split Layout Chapter (4.0s / 120f) ───────────────────────
+    {
+      id: "chapter-split-layout",
+      name: "Split Layout Chapter",
+      category: "Chapter Titles",
+      description: "Editorial split-frame composition pairing chapter typography with an independent image or video panel.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 120,
+      compatibility: cardCompatibility,
+      mediaSlots: [
+        { key: "bgMedia", label: "Split Region Media (Image / Video)", accept: "any" },
+        { key: "logoMedia", label: "Logo", accept: "image" }
+      ],
+      previewConfig: { posterFrameRatio: 0.48, durationSeconds: 3.8, backgroundStyle: "dark" },
+      parameterSchema: [
+        ...buildSharedChapterContentFields({ hideBgMedia: true }),
+        {
+          key: "bgMedia",
+          label: "Region Media (Image / Video)",
+          section: "content",
+          type: "media",
+          mediaAccept: "any"
+        },
+        {
+          key: "layoutOrientation",
+          label: "Split Layout",
+          section: "transform",
+          type: "select",
+          options: [
+            { label: "Horizontal (Left / Right)", value: "horizontal" },
+            { label: "Vertical (Top / Bottom)", value: "vertical" }
+          ]
+        },
+        {
+          key: "splitRatio",
+          label: "Text Region Ratio",
+          section: "transform",
+          type: "slider",
+          min: 25,
+          max: 75,
+          step: 1,
+          unit: "%"
+        },
+        {
+          key: "swapRegions",
+          label: "Swap Text & Media Regions",
+          section: "transform",
+          type: "boolean"
+        },
+        {
+          key: "textPadding",
+          label: "Text Region Padding",
+          section: "transform",
+          type: "slider",
+          min: 16,
+          max: 72,
+          step: 2,
+          unit: "px"
+        },
+        {
+          key: "mediaFit",
+          label: "Media Fit Mode",
+          section: "transform",
+          type: "select",
+          options: [
+            { label: "Cover (Fill)", value: "cover" },
+            { label: "Contain", value: "contain" },
+            { label: "Stretch", value: "fill" }
+          ]
+        },
+        {
+          key: "mediaScale",
+          label: "Media Crop Zoom",
+          section: "transform",
+          type: "slider",
+          min: 1,
+          max: 2.2,
+          step: 0.05,
+          unit: "\xD7"
+        },
+        {
+          key: "textPanelBg",
+          label: "Text Region Background",
+          section: "appearance",
+          type: "color"
+        },
+        {
+          key: "mediaPanelBg",
+          label: "Media Region Background",
+          section: "appearance",
+          type: "color"
+        },
+        {
+          key: "dividerWidth",
+          label: "Divider Width",
+          section: "appearance",
+          type: "slider",
+          min: 0,
+          max: 16,
+          step: 1,
+          unit: "px"
+        },
+        {
+          key: "dividerColor",
+          label: "Divider Color",
+          section: "appearance",
+          type: "color"
+        },
+        ...buildTransformFields2(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildIndependentChapterTypographyFields(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        presentationMode: "card",
+        chapterPrefix: "CHAPTER",
+        chapterNumber: "05",
+        title: "Visual Rhythm",
+        subtitle: "Balancing editorial motion with breathing room",
+        textDirection: "auto",
+        bgMedia: "",
+        logoMedia: "",
+        logoSize: 30,
+        safeAreaPct: 6,
+        layoutOrientation: "horizontal",
+        splitRatio: 50,
+        swapRegions: false,
+        textPadding: 38,
+        mediaFit: "cover",
+        mediaScale: 1.04,
+        textPanelBg: "#121324",
+        mediaPanelBg: "#1e293b",
+        dividerWidth: 3,
+        dividerColor: "#a490c2",
+        ...commonTransformDefaults,
+        widthPct: 100,
+        heightPct: 100,
+        alignment: "center",
+        ...commonAppearanceDefaults,
+        accentColor: "#a490c2",
+        bgColor: "#121324",
+        bgOpacity: 0.96,
+        borderWidth: 0,
+        cornerRadius: 0,
+        shadowStrength: 0,
+        ...commonTypographyDefaults,
+        fontFamily: '"Playfair Display", Georgia, serif',
+        fontWeight: "700",
+        fontSize: 44,
+        lineHeight: 1.15,
+        textAlign: "left",
+        textColor: "#f8fafc",
+        ...SHARED_CHAPTER_TYPOGRAPHY_DEFAULTS,
+        ...commonAnimationDefaults,
+        totalDuration: 4,
+        entranceDuration: 0.85,
+        holdDuration: 2.5,
+        exitDuration: 0.65,
+        direction: "left",
+        easing: "easeInOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    },
+    // ── Preset 06 — Chapter Progress (4.0s / 120f) ───────────────────────────
+    {
+      id: "chapter-progress",
+      name: "Chapter Progress",
+      category: "Chapter Titles",
+      description: "Chapter title paired with an animated segmented or continuous chapter progress bar and optional numeric indicator.",
+      schemaVersion: 2,
+      defaultDurationInFrames: 120,
+      compatibility: overlayCompatibility,
+      mediaSlots: [
+        { key: "bgMedia", label: "Background Media", accept: "any" },
+        { key: "logoMedia", label: "Logo", accept: "image" }
+      ],
+      previewConfig: { posterFrameRatio: 0.5, durationSeconds: 3.8, backgroundStyle: "dark" },
+      parameterSchema: [
+        ...buildSharedChapterContentFields(),
+        {
+          key: "totalChapters",
+          label: "Total Chapter Count",
+          section: "content",
+          type: "number",
+          min: 2,
+          max: 16,
+          step: 1
+        },
+        {
+          key: "currentChapter",
+          label: "Current Chapter Index",
+          section: "content",
+          type: "number",
+          min: 1,
+          max: 16,
+          step: 1
+        },
+        {
+          key: "progressMode",
+          label: "Progress Bar Mode",
+          section: "content",
+          type: "select",
+          options: [
+            { label: "Segmented Chapters", value: "segmented" },
+            { label: "Continuous Line", value: "continuous" }
+          ]
+        },
+        {
+          key: "showNumericProgress",
+          label: "Show Numeric Progress",
+          section: "content",
+          type: "boolean"
+        },
+        {
+          key: "numericFormat",
+          label: "Numeric Format",
+          section: "content",
+          type: "select",
+          options: [
+            { label: "02 / 06 (Fraction)", value: "fraction" },
+            { label: "33% (Percentage)", value: "percent" }
+          ],
+          showWhen: { key: "showNumericProgress", equals: true }
+        },
+        {
+          key: "progressPlacement",
+          label: "Progress Position",
+          section: "transform",
+          type: "select",
+          options: [
+            { label: "Above Title", value: "top" },
+            { label: "Below Title", value: "bottom" }
+          ]
+        },
+        {
+          key: "completedColor",
+          label: "Completed Segment Color",
+          section: "appearance",
+          type: "color"
+        },
+        {
+          key: "activeColor",
+          label: "Active Segment Color",
+          section: "appearance",
+          type: "color"
+        },
+        {
+          key: "remainingColor",
+          label: "Remaining Track Color",
+          section: "appearance",
+          type: "color"
+        },
+        {
+          key: "segmentGap",
+          label: "Segment Gap",
+          section: "appearance",
+          type: "slider",
+          min: 2,
+          max: 24,
+          step: 1,
+          unit: "px",
+          showWhen: { key: "progressMode", equals: "segmented" }
+        },
+        {
+          key: "barThickness",
+          label: "Progress Bar Thickness",
+          section: "appearance",
+          type: "slider",
+          min: 3,
+          max: 20,
+          step: 1,
+          unit: "px"
+        },
+        {
+          key: "barRadius",
+          label: "Bar Corner Radius",
+          section: "appearance",
+          type: "slider",
+          min: 0,
+          max: 16,
+          step: 1,
+          unit: "px"
+        },
+        {
+          key: "progressDuration",
+          label: "Progress Fill Duration",
+          section: "animation",
+          type: "slider",
+          min: 0.2,
+          max: 2.5,
+          step: 0.05,
+          unit: "s"
+        },
+        ...buildTransformFields2(),
+        ...buildAppearanceFields2(),
+        ...buildTypographyFields2(),
+        ...buildIndependentChapterTypographyFields(),
+        ...buildAnimationFields2()
+      ],
+      defaultValues: {
+        presentationMode: "card",
+        chapterPrefix: "MODULE",
+        chapterNumber: "03",
+        title: "Timeline Architecture",
+        subtitle: "Structuring multi-track motion narratives",
+        textDirection: "auto",
+        bgMedia: "",
+        logoMedia: "",
+        logoSize: 28,
+        safeAreaPct: 8,
+        totalChapters: 6,
+        currentChapter: 3,
+        progressMode: "segmented",
+        showNumericProgress: true,
+        numericFormat: "fraction",
+        progressPlacement: "bottom",
+        completedColor: "#4f46e5",
+        activeColor: "#38bdf8",
+        remainingColor: "#334155",
+        segmentGap: 8,
+        barThickness: 8,
+        barRadius: 6,
+        progressDuration: 0.9,
+        ...commonTransformDefaults,
+        widthPct: 84,
+        heightPct: 70,
+        alignment: "center",
+        ...commonAppearanceDefaults,
+        accentColor: "#38bdf8",
+        gradient: "linear-gradient(145deg, #0b1120 0%, #172033 100%)",
+        bgColor: "#0b1120",
+        bgOpacity: 0.95,
+        borderColor: "#38bdf8",
+        borderWidth: 0,
+        cornerRadius: 12,
+        shadowStrength: 0.35,
+        ...commonTypographyDefaults,
+        fontFamily: '"Space Grotesk", Inter, sans-serif',
+        fontWeight: "700",
+        fontSize: 44,
+        lineHeight: 1.15,
+        textAlign: "left",
+        textColor: "#f8fafc",
+        ...SHARED_CHAPTER_TYPOGRAPHY_DEFAULTS,
+        prefixColor: "#38bdf8",
+        numberColor: "#e2e8f0",
+        ...commonAnimationDefaults,
+        totalDuration: 4,
+        entranceDuration: 0.85,
+        holdDuration: 2.5,
+        exitDuration: 0.65,
+        direction: "up",
+        easing: "easeOutCubic"
+      },
+      evaluateAnimation: evaluateStandardPresetAnimation
+    }
+  ];
+  return rawPresets.map((preset) => ({
+    ...preset,
+    parameterSchema: dedupeFields2(preset.parameterSchema)
+  }));
+}
+
+// src/presets/ytStyles.ts
+var YT_DESIGN_STYLE_OPTIONS = [
+  { label: "Preset Default / Custom", value: "custom" },
+  { label: "Classic YouTube", value: "classic-youtube" },
+  { label: "Modern Minimal", value: "modern-minimal" },
+  { label: "Rounded Soft UI", value: "rounded-soft" },
+  { label: "Glassmorphism", value: "glassmorphism" },
+  { label: "Bold Typography", value: "bold-typography" },
+  { label: "Retro Pixel", value: "retro-pixel" },
+  { label: "Neon Gaming", value: "neon-gaming" },
+  { label: "Hand-Drawn", value: "hand-drawn" },
+  { label: "Monochrome", value: "monochrome" },
+  { label: "Cinematic", value: "cinematic" },
+  { label: "Corporate", value: "corporate" }
+];
+
+// src/presets/youtubeDefinitions.ts
+var CURSOR_STYLE_OPTIONS = [
+  { label: "Pointer Arrow", value: "pointer" },
+  { label: "Pointer Hand", value: "hand" },
+  { label: "Retro Pixel", value: "pixel" },
+  { label: "Hidden", value: "none" }
+];
+var ENTRY_STYLE_OPTIONS = [
+  { label: "Spring", value: "spring" },
+  { label: "Pop / Overshoot", value: "pop" },
+  { label: "Slide", value: "slide" },
+  { label: "Scale", value: "scale" },
+  { label: "Fade", value: "fade" },
+  { label: "Bounce", value: "bounce" },
+  { label: "Elastic", value: "elastic" },
+  { label: "Mask Reveal", value: "mask" },
+  { label: "Blur Fade", value: "blur" },
+  { label: "Stagger", value: "stagger" }
+];
+var EXIT_STYLE_OPTIONS = [
+  { label: "Fade", value: "fade" },
+  { label: "Slide", value: "slide" },
+  { label: "Scale Out", value: "scale" },
+  { label: "Blur Fade", value: "blur" },
+  { label: "Mask Wipe", value: "mask" },
+  { label: "None (Hold to End)", value: "none" }
+];
+var LIFECYCLE_MODE_OPTIONS = [
+  { label: "Complete (Intro \u2192 Hold \u2192 Outro)", value: "complete" },
+  { label: "Intro Only", value: "intro-only" },
+  { label: "Hold Only", value: "hold-only" },
+  { label: "Outro Only", value: "outro-only" }
+];
+function dedupeFields(fields) {
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  for (const field of fields) {
+    if (seen.has(field.key)) continue;
+    seen.add(field.key);
+    out.push(field);
+  }
+  return out;
+}
+function buildYouTubeCommonFields(shared) {
+  return [
+    {
+      key: "designStyle",
+      label: "Design Style Variation",
+      section: "appearance",
+      groupLabel: "Style Variation",
+      type: "select",
+      options: YT_DESIGN_STYLE_OPTIONS
+    },
+    {
+      key: "scaleX",
+      label: "Width Scale (X)",
+      section: "transform",
+      displaySection: "layout",
+      groupLabel: "Layout & Dimensions",
+      type: "slider",
+      min: 0.5,
+      max: 1.8,
+      step: 0.02,
+      unit: "\xD7"
+    },
+    {
+      key: "scaleY",
+      label: "Height Scale (Y)",
+      section: "transform",
+      displaySection: "layout",
+      groupLabel: "Layout & Dimensions",
+      type: "slider",
+      min: 0.5,
+      max: 1.8,
+      step: 0.02,
+      unit: "\xD7"
+    },
+    {
+      key: "safeAreaMarginPct",
+      label: "Safe Margin Padding",
+      section: "transform",
+      displaySection: "layout",
+      groupLabel: "Layout & Dimensions",
+      type: "slider",
+      min: 2,
+      max: 16,
+      step: 0.5,
+      unit: "%"
+    },
+    {
+      key: "lifecycleMode",
+      label: "Lifecycle Mode",
+      section: "animation",
+      groupLabel: "Lifecycle & Easing",
+      type: "select",
+      options: LIFECYCLE_MODE_OPTIONS
+    },
+    {
+      key: "entryStyle",
+      label: "Entry Animation Style",
+      section: "animation",
+      groupLabel: "Lifecycle & Easing",
+      type: "select",
+      options: ENTRY_STYLE_OPTIONS
+    },
+    {
+      key: "exitStyle",
+      label: "Exit Animation Style",
+      section: "animation",
+      groupLabel: "Lifecycle & Easing",
+      type: "select",
+      options: EXIT_STYLE_OPTIONS
+    },
+    {
+      key: "animationSpeed",
+      label: "Animation Speed",
+      section: "animation",
+      groupLabel: "Lifecycle & Easing",
+      type: "slider",
+      min: 0.5,
+      max: 2.5,
+      step: 0.05,
+      unit: "\xD7"
+    },
+    {
+      key: "sfxEnabled",
+      label: "Enable Sound Effect",
+      section: "animation",
+      displaySection: "advanced",
+      groupLabel: "Sound Effects (Optional)",
+      type: "boolean"
+    },
+    {
+      key: "sfxAssetId",
+      label: "Audio Asset",
+      section: "animation",
+      displaySection: "advanced",
+      groupLabel: "Sound Effects (Optional)",
+      type: "media",
+      mediaAccept: "audio",
+      showWhen: { key: "sfxEnabled", equals: true }
+    },
+    {
+      key: "sfxVolume",
+      label: "SFX Volume",
+      section: "animation",
+      displaySection: "advanced",
+      groupLabel: "Sound Effects (Optional)",
+      type: "slider",
+      min: 0,
+      max: 1,
+      step: 0.05,
+      showWhen: { key: "sfxEnabled", equals: true }
+    },
+    {
+      key: "sfxDelaySec",
+      label: "SFX Trigger Offset",
+      section: "animation",
+      displaySection: "advanced",
+      groupLabel: "Sound Effects (Optional)",
+      type: "slider",
+      min: 0,
+      max: 4,
+      step: 0.05,
+      unit: "s",
+      showWhen: { key: "sfxEnabled", equals: true }
+    },
+    {
+      key: "sfxMuted",
+      label: "Mute SFX",
+      section: "animation",
+      displaySection: "advanced",
+      groupLabel: "Sound Effects (Optional)",
+      type: "boolean",
+      showWhen: { key: "sfxEnabled", equals: true }
+    },
+    ...shared.buildTransformFields().filter((f) => f.key !== "widthPct" && f.key !== "heightPct"),
+    ...shared.buildAppearanceFields().filter((f) => f.key !== "gradient"),
+    ...shared.buildTypographyFields().filter((f) => f.key !== "textAlign" && f.key !== "textStrokeColor" && f.key !== "textStrokeWidth"),
+    ...shared.buildAnimationFields()
+  ];
+}
+var COMMON_YT_DEFAULTS = {
+  designStyle: "custom",
+  scaleX: 1,
+  scaleY: 1,
+  safeAreaMarginPct: 5,
+  lifecycleMode: "complete",
+  entryStyle: "spring",
+  exitStyle: "fade",
+  animationSpeed: 1,
+  sfxEnabled: false,
+  sfxAssetId: "",
+  sfxVolume: 0.8,
+  sfxDelaySec: 0.4,
+  sfxMuted: false
+};
+function makeYouTubePreset(shared, config) {
+  const durationSec = Number((config.durationFrames / 30).toFixed(2));
+  const defaults = {
+    ...shared.commonTransformDefaults,
+    ...shared.commonAppearanceDefaults,
+    ...shared.commonTypographyDefaults,
+    ...shared.commonAnimationDefaults,
+    ...COMMON_YT_DEFAULTS,
+    alignment: "bottom-center",
+    posY: -6,
+    totalDuration: durationSec,
+    ...config.defaults
+  };
+  return {
+    id: config.id,
+    name: config.name,
+    category: "YouTube Motion Graphics",
+    subcategory: config.subcategory,
+    tags: config.tags,
+    description: config.description,
+    schemaVersion: 1,
+    defaultDurationInFrames: config.durationFrames,
+    compatibility: {
+      kind: "overlay",
+      allowedTrackTypes: ["motion"]
+    },
+    mediaSlots: config.mediaSlots ?? [],
+    previewConfig: {
+      posterFrameRatio: config.posterRatio ?? 0.56,
+      durationSeconds: Math.min(5, durationSec),
+      backgroundStyle: config.backgroundStyle ?? "media"
+    },
+    parameterSchema: dedupeFields([...config.fields, ...buildYouTubeCommonFields(shared)]),
+    defaultValues: defaults,
+    evaluateAnimation: evaluateStandardPresetAnimation
+  };
+}
+function createYouTubePresets(shared) {
+  return [
+    // ── Preset 01 — Classic Subscribe Button (4s / 120f) ──────────────────────
+    makeYouTubePreset(shared, {
+      id: "yt-classic-subscribe",
+      name: "Classic Subscribe Button",
+      subcategory: "Subscribe",
+      tags: ["subscribe", "youtube", "cta", "bell", "cursor", "button"],
+      description: "YouTube-style animated subscribe button with cursor click, ripple, Subscribe \u2192 Subscribed state transition, and optional bell activation.",
+      durationFrames: 120,
+      fields: [
+        { key: "subscribeText", label: "Subscribe Text", section: "content", groupLabel: "Content", type: "text" },
+        { key: "subscribedText", label: "Subscribed Text", section: "content", groupLabel: "Content", type: "text" },
+        { key: "showYouTubeIcon", label: "YouTube Play Icon", section: "content", groupLabel: "Content", type: "boolean" },
+        { key: "showBell", label: "Activate Bell", section: "content", groupLabel: "Content", type: "boolean" },
+        { key: "buttonWidth", label: "Min Button Width", section: "transform", groupLabel: "Layout & Dimensions", type: "slider", min: 140, max: 420, step: 4, unit: "px" },
+        { key: "buttonHeight", label: "Button Height", section: "transform", groupLabel: "Layout & Dimensions", type: "slider", min: 38, max: 96, step: 2, unit: "px" },
+        { key: "subscribedColor", label: "Subscribed Fill", section: "appearance", groupLabel: "Style & Colors", type: "color" },
+        { key: "cursorStyle", label: "Cursor Style", section: "animation", groupLabel: "Interaction", type: "select", options: CURSOR_STYLE_OPTIONS },
+        { key: "clickTiming", label: "Click Timing", section: "animation", groupLabel: "Interaction", type: "slider", min: 0.2, max: 0.72, step: 0.02 },
+        { key: "bellTiming", label: "Bell Ring Timing", section: "animation", groupLabel: "Interaction", type: "slider", min: 0.35, max: 0.85, step: 0.02, showWhen: { key: "showBell", equals: true } },
+        { key: "showRipple", label: "Click Ripple", section: "appearance", groupLabel: "Effects", type: "boolean" }
+      ],
+      defaults: {
+        subscribeText: "Subscribe",
+        subscribedText: "Subscribed",
+        showYouTubeIcon: true,
+        showBell: true,
+        buttonWidth: 210,
+        buttonHeight: 54,
+        accentColor: "#ff0033",
+        subscribedColor: "#272727",
+        textColor: "#ffffff",
+        bgColor: "#111111",
+        cornerRadius: 28,
+        fontSize: 20,
+        fontWeight: "700",
+        cursorStyle: "pointer",
+        clickTiming: 0.42,
+        bellTiming: 0.62,
+        showRipple: true,
+        entryStyle: "spring",
+        exitStyle: "fade",
+        entranceDuration: 0.55,
+        holdDuration: 2.85,
+        exitDuration: 0.6
+      }
+    }),
+    // ── Preset 02 — Minimal Subscribe Pill (3.5s / 105f) ──────────────────────
+    makeYouTubePreset(shared, {
+      id: "yt-minimal-subscribe-pill",
+      name: "Minimal Subscribe Pill",
+      subcategory: "Subscribe",
+      tags: ["subscribe", "minimal", "pill", "checkmark", "clean"],
+      description: "Clean modern subscribe pill expanding smoothly with cursor click and animated checkmark confirmation.",
+      durationFrames: 105,
+      fields: [
+        { key: "subscribeText", label: "Subscribe Text", section: "content", groupLabel: "Content", type: "text" },
+        { key: "subscribedText", label: "Confirmed Text", section: "content", groupLabel: "Content", type: "text" },
+        { key: "showCheckmark", label: "Checkmark Reveal", section: "content", groupLabel: "Content", type: "boolean" },
+        {
+          key: "pillStyle",
+          label: "Pill Variant",
+          section: "appearance",
+          groupLabel: "Style & Colors",
+          type: "select",
+          options: [
+            { label: "Solid Pill", value: "solid" },
+            { label: "Outlined", value: "outlined" },
+            { label: "Transparent", value: "transparent" }
+          ]
+        },
+        { key: "subscribedColor", label: "Active Fill Color", section: "appearance", groupLabel: "Style & Colors", type: "color" },
+        { key: "cursorStyle", label: "Cursor Style", section: "animation", groupLabel: "Interaction", type: "select", options: CURSOR_STYLE_OPTIONS },
+        { key: "clickTiming", label: "Click Timing", section: "animation", groupLabel: "Interaction", type: "slider", min: 0.22, max: 0.72, step: 0.02 },
+        { key: "springIntensity", label: "Spring Pop", section: "animation", groupLabel: "Lifecycle & Easing", type: "slider", min: 0, max: 1, step: 0.05 }
+      ],
+      defaults: {
+        subscribeText: "Subscribe",
+        subscribedText: "Subscribed",
+        showCheckmark: true,
+        pillStyle: "solid",
+        accentColor: "#ffffff",
+        subscribedColor: "#10b981",
+        textColor: "#0f0f0f",
+        borderColor: "#ffffff",
+        borderWidth: 2,
+        cornerRadius: 999,
+        fontSize: 18,
+        fontWeight: "700",
+        cursorStyle: "hand",
+        clickTiming: 0.45,
+        springIntensity: 0.55,
+        entryStyle: "spring",
+        exitStyle: "slide",
+        entranceDuration: 0.55,
+        holdDuration: 2.45,
+        exitDuration: 0.5
+      }
+    }),
+    // ── Preset 03 — Creator Channel Subscribe Card (5s / 150f) ────────────────
+    makeYouTubePreset(shared, {
+      id: "yt-creator-subscribe-card",
+      name: "Creator Channel Subscribe Card",
+      subcategory: "Subscribe",
+      tags: ["creator", "channel", "avatar", "profile", "subscribe", "verified", "rtl"],
+      description: "Channel identity card with avatar, creator name, handle, optional subscriber count, verification badge, and subscribe CTA.",
+      durationFrames: 150,
+      mediaSlots: [{ key: "avatarMedia", label: "Channel Avatar", accept: "image" }],
+      fields: [
+        { key: "avatarMedia", label: "Channel Avatar", section: "content", groupLabel: "Media", type: "media", mediaAccept: "image" },
+        { key: "channelName", label: "Channel Name", section: "content", groupLabel: "Content", type: "text" },
+        { key: "handleText", label: "Handle (@channel)", section: "content", groupLabel: "Content", type: "text" },
+        { key: "subscriberCount", label: "Subscriber Count", section: "content", groupLabel: "Content", type: "text" },
+        { key: "showSubscriberCount", label: "Show Subscriber Count", section: "content", groupLabel: "Content", type: "boolean" },
+        { key: "verifiedBadge", label: "Verification Badge", section: "content", groupLabel: "Content", type: "boolean" },
+        { key: "subscribeText", label: "Button Text", section: "content", groupLabel: "Content", type: "text" },
+        { key: "subscribedText", label: "Subscribed Text", section: "content", groupLabel: "Content", type: "text" },
+        { key: "showBell", label: "Notification Bell", section: "content", groupLabel: "Content", type: "boolean" },
+        {
+          key: "layoutDirection",
+          label: "Layout Direction",
+          section: "transform",
+          groupLabel: "Layout & Dimensions",
+          type: "select",
+          options: [
+            { label: "LTR (Left to Right)", value: "ltr" },
+            { label: "RTL (Right to Left)", value: "rtl" }
+          ]
+        },
+        { key: "cardWidth", label: "Card Min Width", section: "transform", groupLabel: "Layout & Dimensions", type: "slider", min: 280, max: 640, step: 8, unit: "px" },
+        { key: "subscribedColor", label: "Subscribed Fill", section: "appearance", groupLabel: "Style & Colors", type: "color" },
+        { key: "cursorStyle", label: "Cursor Style", section: "animation", groupLabel: "Interaction", type: "select", options: CURSOR_STYLE_OPTIONS },
+        { key: "clickTiming", label: "Click Timing", section: "animation", groupLabel: "Interaction", type: "slider", min: 0.25, max: 0.72, step: 0.02 }
+      ],
+      defaults: {
+        avatarMedia: "",
+        channelName: "Creator Studio",
+        handleText: "@creatorstudio",
+        subscriberCount: "420K subscribers",
+        showSubscriberCount: true,
+        verifiedBadge: true,
+        subscribeText: "Subscribe",
+        subscribedText: "Subscribed",
+        showBell: true,
+        layoutDirection: "ltr",
+        cardWidth: 440,
+        accentColor: "#ff0033",
+        subscribedColor: "#272727",
+        bgColor: "#121216",
+        bgOpacity: 0.94,
+        textColor: "#ffffff",
+        borderColor: "#2e2e38",
+        borderWidth: 1,
+        cornerRadius: 18,
+        fontSize: 18,
+        cursorStyle: "pointer",
+        clickTiming: 0.48,
+        entranceDuration: 0.65,
+        holdDuration: 3.7,
+        exitDuration: 0.65
+      }
+    }),
+    // ── Preset 04 — Like Button Pop (2.5s / 75f) ──────────────────────────────
+    makeYouTubePreset(shared, {
+      id: "yt-like-pop",
+      name: "Like Button Pop",
+      subcategory: "Likes & Reactions",
+      tags: ["like", "thumbs up", "counter", "particles", "pop"],
+      description: "Animated thumbs-up icon popping into filled state with optional animated counter and celebratory particle burst.",
+      durationFrames: 75,
+      fields: [
+        { key: "labelText", label: "Optional Label", section: "content", groupLabel: "Content", type: "text" },
+        { key: "showCounter", label: "Show Animated Counter", section: "content", groupLabel: "Content", type: "boolean" },
+        { key: "startCount", label: "Start Count", section: "content", groupLabel: "Content", type: "number", min: 0, max: 9999999, step: 1, showWhen: { key: "showCounter", equals: true } },
+        { key: "endCount", label: "End Count", section: "content", groupLabel: "Content", type: "number", min: 0, max: 9999999, step: 1, showWhen: { key: "showCounter", equals: true } },
+        {
+          key: "bgShape",
+          label: "Background Shape",
+          section: "appearance",
+          groupLabel: "Style & Colors",
+          type: "select",
+          options: [
+            { label: "Pill", value: "pill" },
+            { label: "Circle", value: "circle" },
+            { label: "Rounded Card", value: "rounded" },
+            { label: "Transparent", value: "none" }
+          ]
+        },
+        { key: "activeColor", label: "Active Thumb Color", section: "appearance", groupLabel: "Style & Colors", type: "color" },
+        { key: "showParticles", label: "Particle Burst", section: "appearance", groupLabel: "Effects", type: "boolean" },
+        { key: "particleCount", label: "Particle Count", section: "appearance", groupLabel: "Effects", type: "slider", min: 4, max: 32, step: 1, showWhen: { key: "showParticles", equals: true } },
+        { key: "bounceScale", label: "Bounce Intensity", section: "animation", groupLabel: "Interaction", type: "slider", min: 0.1, max: 0.8, step: 0.05 },
+        { key: "cursorStyle", label: "Cursor Style", section: "animation", groupLabel: "Interaction", type: "select", options: CURSOR_STYLE_OPTIONS },
+        { key: "clickTiming", label: "Click Timing", section: "animation", groupLabel: "Interaction", type: "slider", min: 0.2, max: 0.7, step: 0.02 }
+      ],
+      defaults: {
+        labelText: "Like",
+        showCounter: true,
+        startCount: 1249,
+        endCount: 1250,
+        bgShape: "pill",
+        activeColor: "#3ea6ff",
+        accentColor: "#3ea6ff",
+        bgColor: "#18181b",
+        bgOpacity: 0.92,
+        textColor: "#ffffff",
+        borderColor: "#3f3f46",
+        borderWidth: 1,
+        cornerRadius: 999,
+        showParticles: true,
+        particleCount: 14,
+        bounceScale: 0.35,
+        cursorStyle: "pointer",
+        clickTiming: 0.4,
+        fontSize: 20,
+        entryStyle: "pop",
+        exitStyle: "fade",
+        entranceDuration: 0.4,
+        holdDuration: 1.65,
+        exitDuration: 0.45
+      }
+    }),
+    // ── Preset 05 — Notification Bell Ring (3s / 90f) ─────────────────────────
+    makeYouTubePreset(shared, {
+      id: "yt-bell-ring",
+      name: "Notification Bell Ring",
+      subcategory: "Notifications",
+      tags: ["bell", "notification", "ring", "swing", "alert"],
+      description: "Swinging notification bell rotating around an upper pivot with sound wave rings, click transition, and burst particles.",
+      durationFrames: 90,
+      fields: [
+        { key: "bellLabel", label: "Badge Text", section: "content", groupLabel: "Content", type: "text" },
+        { key: "showLabel", label: "Show Badge Text", section: "content", groupLabel: "Content", type: "boolean" },
+        { key: "inactiveColor", label: "Inactive Color", section: "appearance", groupLabel: "Style & Colors", type: "color" },
+        { key: "activeColor", label: "Active Bell Color", section: "appearance", groupLabel: "Style & Colors", type: "color" },
+        { key: "ringCount", label: "Ring Cycles", section: "animation", groupLabel: "Interaction", type: "slider", min: 1, max: 6, step: 1 },
+        { key: "swingAngle", label: "Max Swing Angle", section: "animation", groupLabel: "Interaction", type: "slider", min: 6, max: 36, step: 1, unit: "\xB0" },
+        { key: "ringDamping", label: "Damping Decay", section: "animation", groupLabel: "Interaction", type: "slider", min: 0.5, max: 4, step: 0.1 },
+        { key: "showRingLines", label: "Ringing Sound Lines", section: "appearance", groupLabel: "Effects", type: "boolean" },
+        { key: "showRipple", label: "Circular Ripple", section: "appearance", groupLabel: "Effects", type: "boolean" },
+        { key: "showParticles", label: "Sparkle Particles", section: "appearance", groupLabel: "Effects", type: "boolean" },
+        { key: "cursorStyle", label: "Cursor Style", section: "animation", groupLabel: "Interaction", type: "select", options: CURSOR_STYLE_OPTIONS },
+        { key: "clickTiming", label: "Activation Timing", section: "animation", groupLabel: "Interaction", type: "slider", min: 0.18, max: 0.65, step: 0.02 }
+      ],
+      defaults: {
+        bellLabel: "All Notifications",
+        showLabel: true,
+        inactiveColor: "#a1a1aa",
+        activeColor: "#facc15",
+        accentColor: "#facc15",
+        bgColor: "#141418",
+        bgOpacity: 0.92,
+        textColor: "#ffffff",
+        borderColor: "#3f3f46",
+        borderWidth: 1,
+        cornerRadius: 999,
+        ringCount: 3,
+        swingAngle: 22,
+        ringDamping: 2,
+        showRingLines: true,
+        showRipple: true,
+        showParticles: true,
+        cursorStyle: "pointer",
+        clickTiming: 0.34,
+        fontSize: 17,
+        entranceDuration: 0.45,
+        holdDuration: 2.05,
+        exitDuration: 0.5
+      }
+    }),
+    // ── Preset 06 — Full Engagement Bar (6s / 180f) ───────────────────────────
+    makeYouTubePreset(shared, {
+      id: "yt-engagement-bar",
+      name: "Full Engagement Bar",
+      subcategory: "Engagement",
+      tags: ["engagement", "like", "subscribe", "bell", "comment", "share", "bar"],
+      description: "Synchronized YouTube engagement bar combining Like, Dislike, Subscribe, Bell, Comment, and Share with sequential cursor clicks.",
+      durationFrames: 180,
+      fields: [
+        { key: "showLike", label: "Show Like", section: "content", groupLabel: "Action Toggles", type: "boolean" },
+        { key: "showDislike", label: "Show Dislike", section: "content", groupLabel: "Action Toggles", type: "boolean" },
+        { key: "showSubscribe", label: "Show Subscribe", section: "content", groupLabel: "Action Toggles", type: "boolean" },
+        { key: "showBell", label: "Show Bell", section: "content", groupLabel: "Action Toggles", type: "boolean" },
+        { key: "showComment", label: "Show Comment", section: "content", groupLabel: "Action Toggles", type: "boolean" },
+        { key: "showShare", label: "Show Share", section: "content", groupLabel: "Action Toggles", type: "boolean" },
+        { key: "likeCountText", label: "Like Count Text", section: "content", groupLabel: "Content", type: "text" },
+        { key: "subscribeText", label: "Subscribe Label", section: "content", groupLabel: "Content", type: "text" },
+        { key: "subscribedText", label: "Subscribed Label", section: "content", groupLabel: "Content", type: "text" },
+        { key: "commentCountText", label: "Comment Label", section: "content", groupLabel: "Content", type: "text" },
+        {
+          key: "actionOrder",
+          label: "Action Order",
+          section: "transform",
+          groupLabel: "Layout & Dimensions",
+          type: "select",
+          options: [
+            { label: "Like \xB7 Subscribe \xB7 Bell \xB7 Comment \xB7 Share", value: "classic" },
+            { label: "Subscribe \xB7 Bell \xB7 Like \xB7 Comment \xB7 Share", value: "subscribe-first" }
+          ]
+        },
+        { key: "itemSpacing", label: "Button Spacing", section: "transform", groupLabel: "Layout & Dimensions", type: "slider", min: 4, max: 28, step: 1, unit: "px" },
+        { key: "activeAccentColor", label: "Highlight Accent", section: "appearance", groupLabel: "Style & Colors", type: "color" },
+        { key: "actionDelay", label: "Sequential Step Delay", section: "animation", groupLabel: "Interaction", type: "slider", min: 0.2, max: 1.2, step: 0.05, unit: "s" },
+        { key: "cursorStyle", label: "Cursor Style", section: "animation", groupLabel: "Interaction", type: "select", options: CURSOR_STYLE_OPTIONS }
+      ],
+      defaults: {
+        showLike: true,
+        showDislike: false,
+        showSubscribe: true,
+        showBell: true,
+        showComment: true,
+        showShare: true,
+        likeCountText: "24K",
+        subscribeText: "Subscribe",
+        subscribedText: "Subscribed",
+        commentCountText: "Comment",
+        actionOrder: "classic",
+        itemSpacing: 10,
+        activeAccentColor: "#3ea6ff",
+        accentColor: "#ff0033",
+        bgColor: "#121216",
+        bgOpacity: 0.92,
+        textColor: "#ffffff",
+        borderColor: "#2e2e36",
+        borderWidth: 1,
+        cornerRadius: 999,
+        backdropBlur: 12,
+        actionDelay: 0.55,
+        cursorStyle: "pointer",
+        fontSize: 15,
+        entranceDuration: 0.65,
+        holdDuration: 4.7,
+        exitDuration: 0.65
+      }
+    }),
+    // ── Preset 07 — Comment Call to Action (4s / 120f) ────────────────────────
+    makeYouTubePreset(shared, {
+      id: "yt-comment-cta",
+      name: "Comment Call to Action",
+      subcategory: "Comments",
+      tags: ["comment", "cta", "bubble", "typing", "typewriter", "question"],
+      description: "Animated speech bubble prompt with typing dots, tail pointer, and optional character-by-character typewriter reveal.",
+      durationFrames: 120,
+      fields: [
+        { key: "promptText", label: "Main Prompt Text", section: "content", groupLabel: "Content", type: "textarea" },
+        { key: "secondaryText", label: "Secondary Text", section: "content", groupLabel: "Content", type: "text" },
+        { key: "showSecondaryText", label: "Show Secondary Text", section: "content", groupLabel: "Content", type: "boolean" },
+        { key: "showCommentIcon", label: "Comment Icon", section: "content", groupLabel: "Content", type: "boolean" },
+        {
+          key: "bubbleTail",
+          label: "Bubble Tail Direction",
+          section: "transform",
+          groupLabel: "Layout & Dimensions",
+          type: "select",
+          options: [
+            { label: "Bottom Left", value: "bottom-left" },
+            { label: "Bottom Right", value: "bottom-right" },
+            { label: "Left", value: "left" },
+            { label: "Right", value: "right" },
+            { label: "None", value: "none" }
+          ]
+        },
+        { key: "typingDots", label: "Typing Indicator Dots", section: "animation", groupLabel: "Interaction", type: "boolean" },
+        { key: "typewriterReveal", label: "Character Typewriter Reveal", section: "animation", groupLabel: "Interaction", type: "boolean" },
+        { key: "typingSpeed", label: "Typewriter Speed", section: "animation", groupLabel: "Interaction", type: "slider", min: 0.4, max: 2.5, step: 0.1, unit: "\xD7", showWhen: { key: "typewriterReveal", equals: true } }
+      ],
+      defaults: {
+        promptText: "What do you think? Drop a comment below!",
+        secondaryText: "I read and reply to every comment",
+        showSecondaryText: true,
+        showCommentIcon: true,
+        bubbleTail: "bottom-left",
+        typingDots: true,
+        typewriterReveal: true,
+        typingSpeed: 1.2,
+        accentColor: "#3ea6ff",
+        bgColor: "#18181f",
+        bgOpacity: 0.95,
+        textColor: "#ffffff",
+        borderColor: "#3ea6ff",
+        borderWidth: 1.5,
+        cornerRadius: 18,
+        fontSize: 18,
+        entranceDuration: 0.55,
+        holdDuration: 2.9,
+        exitDuration: 0.55
+      }
+    }),
+    // ── Preset 08 — Featured Comment Card (5s / 150f) ─────────────────────────
+    makeYouTubePreset(shared, {
+      id: "yt-featured-comment",
+      name: "Featured Comment Card",
+      subcategory: "Comments",
+      tags: ["comment", "pinned", "featured", "heart", "creator", "viewer"],
+      description: "YouTube-inspired viewer comment card with avatar, username, pinned badge, multiline wrapped text, likes, and creator heart.",
+      durationFrames: 150,
+      mediaSlots: [{ key: "avatarMedia", label: "Commenter Avatar", accept: "image" }],
+      fields: [
+        { key: "avatarMedia", label: "Commenter Avatar", section: "content", groupLabel: "Media", type: "media", mediaAccept: "image" },
+        { key: "username", label: "Username", section: "content", groupLabel: "Content", type: "text" },
+        { key: "commentText", label: "Comment Body", section: "content", groupLabel: "Content", type: "textarea" },
+        { key: "timestampText", label: "Timestamp", section: "content", groupLabel: "Content", type: "text" },
+        { key: "likeCountText", label: "Like Count", section: "content", groupLabel: "Content", type: "text" },
+        { key: "showPinnedBadge", label: "Show Pinned Indicator", section: "content", groupLabel: "Content", type: "boolean" },
+        { key: "pinnedLabel", label: "Pinned Text", section: "content", groupLabel: "Content", type: "text", showWhen: { key: "showPinnedBadge", equals: true } },
+        { key: "showVerifiedBadge", label: "Verified User", section: "content", groupLabel: "Content", type: "boolean" },
+        { key: "showCreatorHeart", label: "Creator Heart Badge", section: "content", groupLabel: "Content", type: "boolean" },
+        { key: "showHighlightShimmer", label: "Highlight Sweep", section: "appearance", groupLabel: "Effects", type: "boolean" },
+        { key: "cardWidth", label: "Card Max Width", section: "transform", groupLabel: "Layout & Dimensions", type: "slider", min: 300, max: 720, step: 10, unit: "px" }
+      ],
+      defaults: {
+        avatarMedia: "",
+        username: "@alex_creates",
+        commentText: "That transition breakdown at 02:14 completely leveled up my editing workflow. Best tutorial this year!",
+        timestampText: "2 hours ago",
+        likeCountText: "1.4K",
+        showPinnedBadge: true,
+        pinnedLabel: "Pinned by Creator",
+        showVerifiedBadge: true,
+        showCreatorHeart: true,
+        showHighlightShimmer: true,
+        cardWidth: 520,
+        accentColor: "#ff0033",
+        bgColor: "#131318",
+        bgOpacity: 0.94,
+        textColor: "#f8fafc",
+        borderColor: "#2e2e3a",
+        borderWidth: 1,
+        cornerRadius: 16,
+        backdropBlur: 12,
+        fontSize: 16,
+        entranceDuration: 0.65,
+        holdDuration: 3.7,
+        exitDuration: 0.65
+      }
+    }),
+    // ── Preset 09 — Share Animation (3s / 90f) ────────────────────────────────
+    makeYouTubePreset(shared, {
+      id: "yt-share-animation",
+      name: "Share Animation",
+      subcategory: "Engagement",
+      tags: ["share", "social", "radial", "expand", "arrow"],
+      description: "Animated Share CTA pill that expands social/copy icons horizontally, vertically, or radially with staggered motion.",
+      durationFrames: 90,
+      fields: [
+        { key: "shareLabel", label: "Share Label", section: "content", groupLabel: "Content", type: "text" },
+        { key: "showLabel", label: "Show Share Label", section: "content", groupLabel: "Content", type: "boolean" },
+        {
+          key: "layoutPattern",
+          label: "Expansion Layout",
+          section: "transform",
+          groupLabel: "Layout & Dimensions",
+          type: "select",
+          options: [
+            { label: "Horizontal Expand", value: "horizontal" },
+            { label: "Vertical Stack", value: "vertical" },
+            { label: "Radial Burst", value: "radial" }
+          ]
+        },
+        { key: "expansionDistance", label: "Expansion Spread", section: "transform", groupLabel: "Layout & Dimensions", type: "slider", min: 40, max: 160, step: 4, unit: "px" },
+        { key: "iconSize", label: "Social Icon Size", section: "transform", groupLabel: "Layout & Dimensions", type: "slider", min: 26, max: 56, step: 2, unit: "px" },
+        { key: "showCopyLink", label: "Include YouTube / Link", section: "content", groupLabel: "Content", type: "boolean" },
+        { key: "showInstagram", label: "Include Instagram", section: "content", groupLabel: "Content", type: "boolean" },
+        { key: "showX", label: "Include X", section: "content", groupLabel: "Content", type: "boolean" },
+        { key: "showDiscord", label: "Include Discord", section: "content", groupLabel: "Content", type: "boolean" },
+        { key: "iconRotation", label: "Spin-In Rotation", section: "animation", groupLabel: "Interaction", type: "slider", min: 0, max: 180, step: 5, unit: "\xB0" },
+        { key: "showRipple", label: "Trigger Ripple", section: "appearance", groupLabel: "Effects", type: "boolean" }
+      ],
+      defaults: {
+        shareLabel: "Share",
+        showLabel: true,
+        layoutPattern: "horizontal",
+        expansionDistance: 72,
+        iconSize: 38,
+        showCopyLink: true,
+        showInstagram: true,
+        showX: true,
+        showDiscord: true,
+        iconRotation: 24,
+        showRipple: true,
+        accentColor: "#6366f1",
+        bgColor: "#15151d",
+        bgOpacity: 0.94,
+        textColor: "#ffffff",
+        borderColor: "#3f3f4e",
+        borderWidth: 1,
+        cornerRadius: 999,
+        fontSize: 17,
+        entranceDuration: 0.5,
+        holdDuration: 2,
+        exitDuration: 0.5
+      }
+    }),
+    // ── Preset 10 — Social Media Lower Third (4s / 120f) ──────────────────────
+    makeYouTubePreset(shared, {
+      id: "yt-social-lower-third",
+      name: "Social Media Lower Third",
+      subcategory: "Social Media",
+      tags: ["social", "instagram", "tiktok", "x", "twitch", "discord", "lower third"],
+      description: "Multi-platform social lower third supporting Instagram, TikTok, X, YouTube, Twitch, Discord, Facebook, or custom icon upload.",
+      durationFrames: 120,
+      mediaSlots: [{ key: "customPlatformIcon", label: "Custom Platform Icon", accept: "image" }],
+      fields: [
+        {
+          key: "platform",
+          label: "Social Platform",
+          section: "content",
+          groupLabel: "Content",
+          type: "select",
+          options: [
+            { label: "Instagram", value: "instagram" },
+            { label: "TikTok", value: "tiktok" },
+            { label: "X (Twitter)", value: "x" },
+            { label: "YouTube", value: "youtube" },
+            { label: "Twitch", value: "twitch" },
+            { label: "Discord", value: "discord" },
+            { label: "Facebook", value: "facebook" },
+            { label: "Custom Upload", value: "custom" }
+          ]
+        },
+        {
+          key: "customPlatformIcon",
+          label: "Custom Icon Image",
+          section: "content",
+          groupLabel: "Media",
+          type: "media",
+          mediaAccept: "image",
+          showWhen: { key: "platform", equals: "custom" }
+        },
+        { key: "handleText", label: "Handle / Username", section: "content", groupLabel: "Content", type: "text" },
+        { key: "ctaText", label: "Follow CTA", section: "content", groupLabel: "Content", type: "text" },
+        { key: "usePlatformColor", label: "Use Platform Brand Color", section: "appearance", groupLabel: "Style & Colors", type: "boolean" },
+        {
+          key: "bgShape",
+          label: "Container Shape",
+          section: "appearance",
+          groupLabel: "Style & Colors",
+          type: "select",
+          options: [
+            { label: "Pill", value: "pill" },
+            { label: "Card", value: "card" },
+            { label: "Sleek Banner", value: "banner" }
+          ]
+        },
+        { key: "showAccentLine", label: "Accent Strip", section: "appearance", groupLabel: "Style & Colors", type: "boolean" },
+        { key: "iconSize", label: "Icon Size", section: "transform", groupLabel: "Layout & Dimensions", type: "slider", min: 20, max: 52, step: 2, unit: "px" }
+      ],
+      defaults: {
+        platform: "instagram",
+        customPlatformIcon: "",
+        handleText: "@studio.creator",
+        ctaText: "Follow on Instagram",
+        usePlatformColor: true,
+        bgShape: "pill",
+        showAccentLine: true,
+        iconSize: 28,
+        alignment: "bottom-left",
+        posX: 4,
+        posY: -6,
+        accentColor: "#e1306c",
+        bgColor: "#111116",
+        bgOpacity: 0.92,
+        textColor: "#ffffff",
+        borderColor: "#ffffff",
+        borderWidth: 1,
+        cornerRadius: 999,
+        fontSize: 18,
+        entryStyle: "slide",
+        direction: "right",
+        entranceDuration: 0.55,
+        holdDuration: 2.9,
+        exitDuration: 0.55
+      }
+    }),
+    // ── Preset 11 — Glassmorphism Engagement Card (5s / 150f) ─────────────────
+    makeYouTubePreset(shared, {
+      id: "yt-glass-engagement",
+      name: "Glassmorphism Engagement Card",
+      subcategory: "Engagement",
+      tags: ["glass", "frosted", "blur", "shimmer", "like", "subscribe", "bell"],
+      description: "Frosted glassmorphism card with Like, Subscribe, and Bell controls, ambient floating motion, border highlight, and shimmer sweep.",
+      durationFrames: 150,
+      fields: [
+        { key: "titleText", label: "Card Title", section: "content", groupLabel: "Content", type: "text" },
+        { key: "subtitleText", label: "Card Subtitle", section: "content", groupLabel: "Content", type: "text" },
+        { key: "subscribeText", label: "Subscribe Label", section: "content", groupLabel: "Content", type: "text" },
+        { key: "subscribedText", label: "Subscribed Label", section: "content", groupLabel: "Content", type: "text" },
+        { key: "likeCountText", label: "Like Count", section: "content", groupLabel: "Content", type: "text" },
+        { key: "borderHighlightColor", label: "Specular Border Tint", section: "appearance", groupLabel: "Effects", type: "color" },
+        { key: "borderOpacity", label: "Border Highlight Opacity", section: "appearance", groupLabel: "Effects", type: "slider", min: 0, max: 1, step: 0.05 },
+        { key: "shimmerEnabled", label: "Glass Shimmer Sweep", section: "appearance", groupLabel: "Effects", type: "boolean" },
+        { key: "shimmerSpeed", label: "Shimmer Speed", section: "appearance", groupLabel: "Effects", type: "slider", min: 0.4, max: 2.5, step: 0.1, showWhen: { key: "shimmerEnabled", equals: true } },
+        { key: "floatingAmplitude", label: "Floating Drift", section: "animation", groupLabel: "Effects", type: "slider", min: 0, max: 16, step: 1, unit: "px" },
+        { key: "cursorStyle", label: "Cursor Style", section: "animation", groupLabel: "Interaction", type: "select", options: CURSOR_STYLE_OPTIONS },
+        { key: "clickTiming", label: "Click Timing", section: "animation", groupLabel: "Interaction", type: "slider", min: 0.25, max: 0.72, step: 0.02 }
+      ],
+      defaults: {
+        titleText: "Enjoying this video?",
+        subtitleText: "Tap Like & Subscribe to support",
+        subscribeText: "Subscribe",
+        subscribedText: "Subscribed",
+        likeCountText: "18.2K",
+        designStyle: "glassmorphism",
+        accentColor: "#60a5fa",
+        bgColor: "#0f172a",
+        bgOpacity: 0.46,
+        backdropBlur: 18,
+        borderHighlightColor: "#ffffff",
+        borderOpacity: 0.35,
+        borderWidth: 1.5,
+        cornerRadius: 22,
+        shimmerEnabled: true,
+        shimmerSpeed: 1,
+        floatingAmplitude: 5,
+        cursorStyle: "hand",
+        clickTiming: 0.46,
+        textColor: "#f8fafc",
+        fontSize: 17,
+        entranceDuration: 0.65,
+        holdDuration: 3.7,
+        exitDuration: 0.65
+      }
+    }),
+    // ── Preset 12 — Retro Pixel Subscribe (3.5s / 105f) ───────────────────────
+    makeYouTubePreset(shared, {
+      id: "yt-retro-pixel-subscribe",
+      name: "Retro Pixel Subscribe",
+      subcategory: "Subscribe",
+      tags: ["retro", "pixel", "8bit", "arcade", "gaming", "subscribe"],
+      description: "Crisp 8-bit pixel subscribe button with stepped quantization, chunky pixel border, pixel cursor, scanlines, and pixel particle burst.",
+      durationFrames: 105,
+      fields: [
+        { key: "subscribeText", label: "Subscribe Text", section: "content", groupLabel: "Content", type: "text" },
+        { key: "subscribedText", label: "Subscribed Text", section: "content", groupLabel: "Content", type: "text" },
+        { key: "subscribedColor", label: "Active Pixel Fill", section: "appearance", groupLabel: "Style & Colors", type: "color" },
+        { key: "stepCount", label: "Stepped Animation Steps", section: "animation", groupLabel: "Effects", type: "slider", min: 8, max: 32, step: 1 },
+        { key: "pixelBorderWidth", label: "Pixel Border Scale", section: "appearance", groupLabel: "Effects", type: "slider", min: 2, max: 8, step: 1, unit: "px" },
+        { key: "showPixelCursor", label: "Pixel Cursor", section: "animation", groupLabel: "Interaction", type: "boolean" },
+        { key: "showScanlines", label: "CRT Scanlines", section: "appearance", groupLabel: "Effects", type: "boolean" },
+        { key: "showPixelParticles", label: "Pixel Burst Particles", section: "appearance", groupLabel: "Effects", type: "boolean" },
+        { key: "glitchOffset", label: "Glitch Jitter", section: "animation", groupLabel: "Effects", type: "slider", min: 0, max: 12, step: 1, unit: "px" },
+        { key: "clickTiming", label: "Click Timing", section: "animation", groupLabel: "Interaction", type: "slider", min: 0.25, max: 0.7, step: 0.02 }
+      ],
+      defaults: {
+        subscribeText: "SUBSCRIBE",
+        subscribedText: "SUBSCRIBED!",
+        accentColor: "#ff3355",
+        subscribedColor: "#22c55e",
+        bgColor: "#16162a",
+        textColor: "#ffffff",
+        borderColor: "#f8fafc",
+        cornerRadius: 0,
+        fontFamily: '"JetBrains Mono", ui-monospace, monospace',
+        fontWeight: "800",
+        fontSize: 19,
+        stepCount: 16,
+        pixelBorderWidth: 4,
+        showPixelCursor: true,
+        showScanlines: true,
+        showPixelParticles: true,
+        glitchOffset: 4,
+        clickTiming: 0.44,
+        entranceDuration: 0.5,
+        holdDuration: 2.5,
+        exitDuration: 0.5
+      }
+    }),
+    // ── Preset 13 — Neon Gaming CTA (4s / 120f) ───────────────────────────────
+    makeYouTubePreset(shared, {
+      id: "yt-neon-gaming-cta",
+      name: "Neon Gaming CTA",
+      subcategory: "Engagement",
+      tags: ["neon", "gaming", "cyberpunk", "glow", "cta", "esports"],
+      description: "High-energy neon gaming CTA with pulsing glow, perimeter light streak, optional glitch pulses, and seeded particles.",
+      durationFrames: 120,
+      fields: [
+        { key: "ctaText", label: "Main CTA Text", section: "content", groupLabel: "Content", type: "text" },
+        { key: "subText", label: "Sub Label", section: "content", groupLabel: "Content", type: "text" },
+        {
+          key: "ctaIcon",
+          label: "Badge Icon",
+          section: "content",
+          groupLabel: "Content",
+          type: "select",
+          options: [
+            { label: "Gamepad", value: "gamepad" },
+            { label: "Lightning Bolt", value: "bolt" },
+            { label: "YouTube Play", value: "youtube" },
+            { label: "Bell", value: "bell" },
+            { label: "Star", value: "star" }
+          ]
+        },
+        { key: "primaryNeonColor", label: "Primary Neon", section: "appearance", groupLabel: "Style & Colors", type: "color" },
+        { key: "secondaryNeonColor", label: "Secondary Neon", section: "appearance", groupLabel: "Style & Colors", type: "color" },
+        { key: "glowRadius", label: "Glow Radius", section: "appearance", groupLabel: "Effects", type: "slider", min: 4, max: 36, step: 2, unit: "px" },
+        { key: "pulseFrequency", label: "Pulse Speed", section: "animation", groupLabel: "Effects", type: "slider", min: 0.5, max: 4, step: 0.25 },
+        { key: "showLightStreak", label: "Light Streak Sweep", section: "appearance", groupLabel: "Effects", type: "boolean" },
+        { key: "glitchEnabled", label: "Micro Glitch", section: "animation", groupLabel: "Effects", type: "boolean" },
+        { key: "showParticles", label: "Energy Particles", section: "appearance", groupLabel: "Effects", type: "boolean" }
+      ],
+      defaults: {
+        ctaText: "SMASH SUBSCRIBE",
+        subText: "LIVE STREAMS EVERY FRIDAY",
+        ctaIcon: "gamepad",
+        primaryNeonColor: "#00f5d4",
+        secondaryNeonColor: "#ff2a85",
+        accentColor: "#00f5d4",
+        bgColor: "#090616",
+        bgOpacity: 0.92,
+        textColor: "#ffffff",
+        borderColor: "#00f5d4",
+        borderWidth: 2,
+        cornerRadius: 14,
+        glowRadius: 20,
+        pulseFrequency: 2,
+        showLightStreak: true,
+        glitchEnabled: true,
+        showParticles: true,
+        fontFamily: '"Space Grotesk", Inter, system-ui, sans-serif',
+        fontWeight: "800",
+        fontSize: 20,
+        entranceDuration: 0.55,
+        holdDuration: 2.9,
+        exitDuration: 0.55
+      }
+    }),
+    // ── Preset 14 — Hand-Drawn Doodle CTA (4s / 120f) ─────────────────────────
+    makeYouTubePreset(shared, {
+      id: "yt-hand-drawn-cta",
+      name: "Hand-Drawn Doodle CTA",
+      subcategory: "Subscribe",
+      tags: ["doodle", "hand-drawn", "sketch", "svg", "arrow", "underline"],
+      description: "Organic hand-drawn SVG sketch CTA animating progressive path strokes (circle, underline, or curved arrow) with optional fill.",
+      durationFrames: 120,
+      fields: [
+        {
+          key: "ctaType",
+          label: "CTA Type",
+          section: "content",
+          groupLabel: "Content",
+          type: "select",
+          options: [
+            { label: "Subscribe", value: "subscribe" },
+            { label: "Like", value: "like" },
+            { label: "Comment", value: "comment" },
+            { label: "Share", value: "share" },
+            { label: "Custom", value: "custom" }
+          ]
+        },
+        { key: "ctaText", label: "CTA Text", section: "content", groupLabel: "Content", type: "text" },
+        {
+          key: "doodleShape",
+          label: "Doodle Stroke Style",
+          section: "appearance",
+          groupLabel: "Style & Colors",
+          type: "select",
+          options: [
+            { label: "Sketch Circle", value: "circle" },
+            { label: "Wavy Underline", value: "underline" },
+            { label: "Curved Arrow", value: "arrow" }
+          ]
+        },
+        { key: "strokeColor", label: "Ink Stroke Color", section: "appearance", groupLabel: "Style & Colors", type: "color" },
+        { key: "strokeWidth", label: "Ink Thickness", section: "appearance", groupLabel: "Style & Colors", type: "slider", min: 2, max: 10, step: 0.5, unit: "px" },
+        { key: "roughness", label: "Hand-Drawn Roughness", section: "appearance", groupLabel: "Effects", type: "slider", min: 0, max: 2, step: 0.1 },
+        { key: "showFillFade", label: "Paper Pill Fill", section: "appearance", groupLabel: "Style & Colors", type: "boolean" },
+        { key: "drawSpeed", label: "Stroke Draw Speed", section: "animation", groupLabel: "Interaction", type: "slider", min: 0.5, max: 2.5, step: 0.1 },
+        { key: "loopJitter", label: "Subtle Sketch Boil", section: "animation", groupLabel: "Effects", type: "boolean" }
+      ],
+      defaults: {
+        ctaType: "subscribe",
+        ctaText: "Subscribe!",
+        doodleShape: "circle",
+        strokeColor: "#ef4444",
+        strokeWidth: 4.5,
+        roughness: 1,
+        showFillFade: true,
+        drawSpeed: 1.1,
+        loopJitter: true,
+        accentColor: "#ef4444",
+        bgColor: "#fffbeb",
+        bgOpacity: 0.94,
+        textColor: "#1c1917",
+        fontFamily: '"Playfair Display", Georgia, serif',
+        fontWeight: "700",
+        fontSize: 26,
+        entranceDuration: 0.65,
+        holdDuration: 2.75,
+        exitDuration: 0.6
+      }
+    }),
+    // ── Preset 15 — Subscriber Milestone Celebration (5s / 150f) ──────────────
+    makeYouTubePreset(shared, {
+      id: "yt-milestone-celebration",
+      name: "Subscriber Milestone Celebration",
+      subcategory: "Milestones",
+      tags: ["milestone", "10k", "100k", "1m", "counter", "confetti", "celebration"],
+      description: "Celebratory milestone badge counting up smoothly to 10K, 100K, or 1M subscribers with deterministic confetti bursts.",
+      durationFrames: 150,
+      fields: [
+        { key: "startNumber", label: "Start Count", section: "content", groupLabel: "Content", type: "number", min: 0, max: 1e8, step: 100 },
+        { key: "targetNumber", label: "Milestone Target", section: "content", groupLabel: "Content", type: "number", min: 1, max: 1e8, step: 100 },
+        {
+          key: "numberFormat",
+          label: "Number Format",
+          section: "content",
+          groupLabel: "Content",
+          type: "select",
+          options: [
+            { label: "Formatted (100,000)", value: "comma" },
+            { label: "Compact (100K / 1M)", value: "compact" },
+            { label: "Plain (100000)", value: "plain" }
+          ]
+        },
+        { key: "milestoneLabel", label: "Milestone Label", section: "content", groupLabel: "Content", type: "text" },
+        { key: "secondaryMessage", label: "Thank-You Message", section: "content", groupLabel: "Content", type: "text" },
+        { key: "showTrophyBadge", label: "Star Crest Badge", section: "content", groupLabel: "Content", type: "boolean" },
+        { key: "showConfetti", label: "Confetti Burst", section: "appearance", groupLabel: "Effects", type: "boolean" },
+        { key: "confettiCount", label: "Confetti Density", section: "appearance", groupLabel: "Effects", type: "slider", min: 8, max: 60, step: 2, showWhen: { key: "showConfetti", equals: true } },
+        { key: "confettiSpread", label: "Confetti Spread", section: "appearance", groupLabel: "Effects", type: "slider", min: 80, max: 320, step: 10, unit: "px", showWhen: { key: "showConfetti", equals: true } },
+        { key: "confettiGravity", label: "Confetti Gravity", section: "animation", groupLabel: "Effects", type: "slider", min: 0, max: 180, step: 10, showWhen: { key: "showConfetti", equals: true } },
+        { key: "counterDuration", label: "Count-Up Duration", section: "animation", groupLabel: "Interaction", type: "slider", min: 0.4, max: 3.5, step: 0.1, unit: "s" }
+      ],
+      defaults: {
+        startNumber: 94e3,
+        targetNumber: 1e5,
+        numberFormat: "comma",
+        milestoneLabel: "SUBSCRIBERS",
+        secondaryMessage: "Thank you for 100K!",
+        showTrophyBadge: true,
+        showConfetti: true,
+        confettiCount: 36,
+        confettiSpread: 210,
+        confettiGravity: 90,
+        counterDuration: 1.8,
+        alignment: "center",
+        posY: 0,
+        accentColor: "#facc15",
+        bgColor: "#12101f",
+        bgOpacity: 0.94,
+        textColor: "#ffffff",
+        borderColor: "#facc15",
+        borderWidth: 2,
+        cornerRadius: 22,
+        fontSize: 42,
+        fontWeight: "800",
+        entranceDuration: 0.65,
+        holdDuration: 3.7,
+        exitDuration: 0.65
+      }
+    }),
+    // ── Preset 16 — Watch Next Recommendation (5s / 150f) ─────────────────────
+    makeYouTubePreset(shared, {
+      id: "yt-watch-next",
+      name: "Watch Next Recommendation",
+      subcategory: "Video Recommendations",
+      tags: ["watch next", "recommendation", "up next", "thumbnail", "card"],
+      description: "Video recommendation card featuring a thumbnail preview, play badge, duration pill, Watch Next eyebrow, and video title.",
+      durationFrames: 150,
+      mediaSlots: [{ key: "thumbnailMedia", label: "Video Thumbnail", accept: "image" }],
+      fields: [
+        { key: "thumbnailMedia", label: "Video Thumbnail", section: "content", groupLabel: "Media", type: "media", mediaAccept: "image" },
+        { key: "eyebrowText", label: "Eyebrow Label", section: "content", groupLabel: "Content", type: "text" },
+        { key: "videoTitle", label: "Video Title", section: "content", groupLabel: "Content", type: "text" },
+        { key: "channelOrMetaText", label: "Subtitle / Views", section: "content", groupLabel: "Content", type: "text" },
+        { key: "durationBadge", label: "Duration Badge", section: "content", groupLabel: "Content", type: "text" },
+        { key: "showPlayBadge", label: "Center Play Badge", section: "content", groupLabel: "Content", type: "boolean" },
+        {
+          key: "cardLayout",
+          label: "Card Orientation",
+          section: "transform",
+          groupLabel: "Layout & Dimensions",
+          type: "select",
+          options: [
+            { label: "Horizontal", value: "horizontal" },
+            { label: "Vertical", value: "vertical" }
+          ]
+        },
+        { key: "thumbnailZoom", label: "Thumbnail Ken Burns Zoom", section: "animation", groupLabel: "Effects", type: "slider", min: 1, max: 1.25, step: 0.01, unit: "\xD7" }
+      ],
+      defaults: {
+        thumbnailMedia: "",
+        eyebrowText: "WATCH NEXT",
+        videoTitle: "5 Editing Secrets That Double Watch Time",
+        channelOrMetaText: "Recommended for you \xB7 128K views",
+        durationBadge: "12:48",
+        showPlayBadge: true,
+        cardLayout: "horizontal",
+        thumbnailZoom: 1.08,
+        alignment: "bottom-right",
+        posX: -4,
+        posY: -6,
+        accentColor: "#ff0033",
+        bgColor: "#121218",
+        bgOpacity: 0.94,
+        textColor: "#ffffff",
+        borderColor: "#3f3f4a",
+        borderWidth: 1,
+        cornerRadius: 16,
+        fontSize: 16,
+        entranceDuration: 0.65,
+        holdDuration: 3.7,
+        exitDuration: 0.65
+      }
+    }),
+    // ── Preset 17 — Animated YouTube End Screen (10s / 300f) ──────────────────
+    makeYouTubePreset(shared, {
+      id: "yt-end-screen",
+      name: "Animated YouTube End Screen",
+      subcategory: "End Screens",
+      tags: ["end screen", "outro", "subscribe", "video placeholder", "youtube"],
+      description: "Full 10-second animated end screen composition with configurable video card slots, channel subscribe bubble, and safe-zone visual guides.",
+      durationFrames: 300,
+      mediaSlots: [
+        { key: "avatarMedia", label: "Channel Avatar", accept: "image" },
+        { key: "video1Media", label: "Video Slot 1 Thumbnail", accept: "image" },
+        { key: "video2Media", label: "Video Slot 2 Thumbnail", accept: "image" },
+        { key: "backgroundMedia", label: "Optional Outro Backdrop", accept: "image" }
+      ],
+      fields: [
+        {
+          key: "endScreenLayout",
+          label: "Layout Variation",
+          section: "transform",
+          groupLabel: "Layout & Dimensions",
+          type: "select",
+          options: [
+            { label: "Two Videos + Subscribe", value: "two-videos" },
+            { label: "Single Video + Subscribe", value: "single-video" },
+            { label: "Video Focus + Subscribe Pill", value: "video-subscribe" },
+            { label: "Minimal Outro", value: "minimal-outro" },
+            { label: "Branded Outro", value: "branded-outro" }
+          ]
+        },
+        { key: "headingText", label: "Outro Headline", section: "content", groupLabel: "Content", type: "text" },
+        { key: "subheadingText", label: "Outro Subtitle", section: "content", groupLabel: "Content", type: "text" },
+        { key: "channelName", label: "Channel Name", section: "content", groupLabel: "Content", type: "text" },
+        { key: "subscribeText", label: "Subscribe CTA", section: "content", groupLabel: "Content", type: "text" },
+        { key: "socialHandle", label: "Social Handle", section: "content", groupLabel: "Content", type: "text" },
+        { key: "video1Title", label: "Video 1 Title", section: "content", groupLabel: "Content", type: "text" },
+        { key: "video2Title", label: "Video 2 Title", section: "content", groupLabel: "Content", type: "text" },
+        { key: "avatarMedia", label: "Channel Avatar", section: "content", groupLabel: "Media", type: "media", mediaAccept: "image" },
+        { key: "video1Media", label: "Video 1 Thumbnail", section: "content", groupLabel: "Media", type: "media", mediaAccept: "image" },
+        { key: "video2Media", label: "Video 2 Thumbnail", section: "content", groupLabel: "Media", type: "media", mediaAccept: "image" },
+        { key: "backgroundMedia", label: "Background Image", section: "content", groupLabel: "Media", type: "media", mediaAccept: "image" },
+        { key: "video1X", label: "Video 1 X (%)", section: "transform", groupLabel: "Slot Positions", type: "slider", min: 15, max: 85, step: 1, unit: "%" },
+        { key: "video1Y", label: "Video 1 Y (%)", section: "transform", groupLabel: "Slot Positions", type: "slider", min: 25, max: 82, step: 1, unit: "%" },
+        { key: "video2X", label: "Video 2 X (%)", section: "transform", groupLabel: "Slot Positions", type: "slider", min: 15, max: 85, step: 1, unit: "%" },
+        { key: "video2Y", label: "Video 2 Y (%)", section: "transform", groupLabel: "Slot Positions", type: "slider", min: 25, max: 82, step: 1, unit: "%" },
+        { key: "channelX", label: "Channel Slot X (%)", section: "transform", groupLabel: "Slot Positions", type: "slider", min: 15, max: 85, step: 1, unit: "%" },
+        { key: "channelY", label: "Channel Slot Y (%)", section: "transform", groupLabel: "Slot Positions", type: "slider", min: 20, max: 85, step: 1, unit: "%" },
+        { key: "showEndScreenGuides", label: "Show Alignment Guides (Editor Only)", section: "transform", groupLabel: "Advanced", type: "boolean" }
+      ],
+      defaults: {
+        endScreenLayout: "two-videos",
+        headingText: "Thanks for Watching!",
+        subheadingText: "Keep exploring with these hand-picked videos",
+        channelName: "Creator Studio",
+        subscribeText: "Subscribe",
+        socialHandle: "@creatorstudio",
+        video1Title: "Previous Episode: Lighting Setup",
+        video2Title: "Recommended: Full Gear Tour",
+        avatarMedia: "",
+        video1Media: "",
+        video2Media: "",
+        backgroundMedia: "",
+        video1X: 28,
+        video1Y: 56,
+        video2X: 72,
+        video2Y: 56,
+        channelX: 50,
+        channelY: 78,
+        showEndScreenGuides: false,
+        alignment: "center",
+        posY: 0,
+        accentColor: "#ff0033",
+        bgColor: "#0c0c14",
+        bgOpacity: 0.84,
+        textColor: "#ffffff",
+        borderColor: "#ffffff",
+        borderWidth: 1,
+        cornerRadius: 16,
+        fontSize: 22,
+        entranceDuration: 0.8,
+        holdDuration: 8.4,
+        exitDuration: 0.8
+      }
+    }),
+    // ── Preset 18 — Chapter Title and Section Intro (3s / 90f) ────────────────
+    makeYouTubePreset(shared, {
+      id: "yt-chapter-section-intro",
+      name: "Chapter Title & Section Intro",
+      subcategory: "Lower Thirds",
+      tags: ["chapter", "section", "intro", "title", "editorial", "minimal", "cinematic"],
+      description: "Section intro overlay with optional chapter number badge, accent line, subtitle, and directional mask reveal.",
+      durationFrames: 90,
+      fields: [
+        {
+          key: "introStyle",
+          label: "Composition Style",
+          section: "appearance",
+          groupLabel: "Style Variation",
+          type: "select",
+          options: [
+            { label: "Editorial", value: "editorial" },
+            { label: "Minimal", value: "minimal" },
+            { label: "Bold", value: "bold" },
+            { label: "Cinematic", value: "cinematic" }
+          ]
+        },
+        { key: "showChapterNumber", label: "Show Chapter Number", section: "content", groupLabel: "Content", type: "boolean" },
+        { key: "chapterNumber", label: "Chapter Number / Label", section: "content", groupLabel: "Content", type: "text", showWhen: { key: "showChapterNumber", equals: true } },
+        { key: "titleText", label: "Section Title", section: "content", groupLabel: "Content", type: "text" },
+        { key: "subtitleText", label: "Subtitle", section: "content", groupLabel: "Content", type: "text" },
+        { key: "showAccentLine", label: "Decorative Accent Line", section: "appearance", groupLabel: "Style & Colors", type: "boolean" },
+        { key: "lineLengthPct", label: "Accent Line Width", section: "transform", groupLabel: "Layout & Dimensions", type: "slider", min: 20, max: 100, step: 2, unit: "%", showWhen: { key: "showAccentLine", equals: true } },
+        {
+          key: "maskDirection",
+          label: "Mask Reveal Direction",
+          section: "animation",
+          groupLabel: "Lifecycle & Easing",
+          type: "select",
+          options: [
+            { label: "Bottom Up", value: "up" },
+            { label: "Left to Right", value: "left" },
+            { label: "Right to Left", value: "right" },
+            { label: "Top Down", value: "down" }
+          ]
+        }
+      ],
+      defaults: {
+        introStyle: "editorial",
+        showChapterNumber: true,
+        chapterNumber: "CHAPTER 02",
+        titleText: "Designing High-Retention Hooks",
+        subtitleText: "How the first 15 seconds shape viewer retention",
+        showAccentLine: true,
+        lineLengthPct: 68,
+        maskDirection: "left",
+        alignment: "bottom-left",
+        posX: 5,
+        posY: -8,
+        accentColor: "#ff0033",
+        bgColor: "#0e0e14",
+        bgOpacity: 0.78,
+        textColor: "#ffffff",
+        borderColor: "#ffffff",
+        borderWidth: 1,
+        cornerRadius: 12,
+        fontSize: 28,
+        entranceDuration: 0.6,
+        holdDuration: 1.85,
+        exitDuration: 0.55
+      }
+    }),
+    // ── Preset 19 — Creator Name and Title Lower Third (5s / 150f) ────────────
+    makeYouTubePreset(shared, {
+      id: "yt-creator-lower-third",
+      name: "Creator Name & Title Lower Third",
+      subcategory: "Lower Thirds",
+      tags: ["lower third", "name", "title", "broadcast", "creator", "logo"],
+      description: "Broadcast-quality creator lower third with accent bar, optional circular avatar, optional brand logo, name, role, and description.",
+      durationFrames: 150,
+      mediaSlots: [
+        { key: "avatarMedia", label: "Creator Avatar", accept: "image" },
+        { key: "logoMedia", label: "Optional Brand Logo", accept: "image" }
+      ],
+      fields: [
+        { key: "displayName", label: "Display Name", section: "content", groupLabel: "Content", type: "text" },
+        { key: "jobTitle", label: "Role / Job Title", section: "content", groupLabel: "Content", type: "text" },
+        { key: "descriptionText", label: "Optional Description", section: "content", groupLabel: "Content", type: "text" },
+        { key: "showDescription", label: "Show Description", section: "content", groupLabel: "Content", type: "boolean" },
+        { key: "showAvatar", label: "Show Avatar", section: "content", groupLabel: "Media", type: "boolean" },
+        { key: "avatarMedia", label: "Creator Avatar", section: "content", groupLabel: "Media", type: "media", mediaAccept: "image", showWhen: { key: "showAvatar", equals: true } },
+        { key: "showLogo", label: "Show Brand Logo", section: "content", groupLabel: "Media", type: "boolean" },
+        { key: "logoMedia", label: "Brand Logo", section: "content", groupLabel: "Media", type: "media", mediaAccept: "image", showWhen: { key: "showLogo", equals: true } },
+        { key: "showAccentBar", label: "Vertical Accent Bar", section: "appearance", groupLabel: "Style & Colors", type: "boolean" },
+        { key: "accentBarWidth", label: "Accent Bar Width", section: "transform", groupLabel: "Layout & Dimensions", type: "slider", min: 3, max: 14, step: 1, unit: "px", showWhen: { key: "showAccentBar", equals: true } }
+      ],
+      defaults: {
+        displayName: "Jordan Vance",
+        jobTitle: "Lead Filmmaker & Colorist",
+        descriptionText: "Host of Frame by Frame Weekly",
+        showDescription: true,
+        showAvatar: true,
+        avatarMedia: "",
+        showLogo: false,
+        logoMedia: "",
+        showAccentBar: true,
+        accentBarWidth: 6,
+        alignment: "bottom-left",
+        posX: 4,
+        posY: -6,
+        accentColor: "#ff0033",
+        bgColor: "#101016",
+        bgOpacity: 0.92,
+        textColor: "#ffffff",
+        borderColor: "#2e2e3a",
+        borderWidth: 1,
+        cornerRadius: 14,
+        fontSize: 22,
+        entryStyle: "slide",
+        direction: "right",
+        entranceDuration: 0.65,
+        holdDuration: 3.7,
+        exitDuration: 0.65
+      }
+    }),
+    // ── Preset 20 — Animated Sponsor Callout (6s / 180f) ──────────────────────
+    makeYouTubePreset(shared, {
+      id: "yt-sponsor-callout",
+      name: "Animated Sponsor Callout",
+      subcategory: "Sponsorships",
+      tags: ["sponsor", "promo", "discount", "code", "ad", "brand"],
+      description: "Dedicated sponsor promotion overlay featuring brand logo, sponsor name, offer text, discount code pill, website URL, and CTA.",
+      durationFrames: 180,
+      mediaSlots: [{ key: "sponsorLogo", label: "Sponsor Brand Logo", accept: "image" }],
+      fields: [
+        {
+          key: "sponsorLayout",
+          label: "Sponsor Layout",
+          section: "transform",
+          groupLabel: "Layout & Dimensions",
+          type: "select",
+          options: [
+            { label: "Banner Card", value: "banner" },
+            { label: "Floating Card", value: "floating-card" },
+            { label: "Compact Lower Third", value: "lower-third" }
+          ]
+        },
+        { key: "sponsorLogo", label: "Sponsor Logo", section: "content", groupLabel: "Media", type: "media", mediaAccept: "image" },
+        { key: "sponsorName", label: "Sponsor Name", section: "content", groupLabel: "Content", type: "text" },
+        { key: "promoMessage", label: "Promotional Message", section: "content", groupLabel: "Content", type: "text" },
+        { key: "discountCode", label: "Discount / Promo Code", section: "content", groupLabel: "Content", type: "text" },
+        { key: "websiteUrl", label: "Website URL", section: "content", groupLabel: "Content", type: "text" },
+        { key: "ctaLabel", label: "CTA Label", section: "content", groupLabel: "Content", type: "text" },
+        {
+          key: "codeStyle",
+          label: "Promo Code Style",
+          section: "appearance",
+          groupLabel: "Style & Colors",
+          type: "select",
+          options: [
+            { label: "Dashed Ticket", value: "dashed" },
+            { label: "Solid Badge", value: "solid" },
+            { label: "Gradient Pill", value: "gradient" }
+          ]
+        },
+        { key: "showShimmer", label: "Code Shimmer Highlight", section: "appearance", groupLabel: "Effects", type: "boolean" }
+      ],
+      defaults: {
+        sponsorLayout: "floating-card",
+        sponsorLogo: "",
+        sponsorName: "NovaSound Studio",
+        promoMessage: "Get 25% off your first year with code:",
+        discountCode: "CREATOR25",
+        websiteUrl: "novasound.example.com/creator",
+        ctaLabel: "Link in description",
+        codeStyle: "dashed",
+        showShimmer: true,
+        alignment: "bottom-left",
+        posX: 4,
+        posY: -6,
+        accentColor: "#10b981",
+        bgColor: "#0e1318",
+        bgOpacity: 0.94,
+        textColor: "#f8fafc",
+        borderColor: "#10b981",
+        borderWidth: 1.5,
+        cornerRadius: 16,
+        fontSize: 18,
+        entranceDuration: 0.65,
+        holdDuration: 4.7,
+        exitDuration: 0.65
+      }
+    })
+  ];
+}
+
+// src/presets/definitions.ts
+function buildTransformFields(overrides) {
+  return [
+    {
+      key: "posX",
+      label: "Position X",
+      section: "transform",
+      displaySection: "layout",
+      type: "slider",
+      min: -50,
+      max: 50,
+      step: 0.5,
+      unit: "%",
+      ...overrides?.posX ? {} : {}
+    },
+    {
+      key: "posY",
+      label: "Position Y",
+      section: "transform",
+      displaySection: "layout",
+      type: "slider",
+      min: -50,
+      max: 50,
+      step: 0.5,
+      unit: "%"
+    },
+    {
+      key: "widthPct",
+      label: "Width",
+      section: "transform",
+      displaySection: "layout",
+      type: "slider",
+      min: 20,
+      max: 100,
+      step: 1,
+      unit: "%"
+    },
+    {
+      key: "heightPct",
+      label: "Height",
+      section: "transform",
+      displaySection: "layout",
+      type: "slider",
+      min: 10,
+      max: 100,
+      step: 1,
+      unit: "%"
+    },
+    {
+      key: "scale",
+      label: "Scale",
+      section: "transform",
+      displaySection: "transform",
+      type: "slider",
+      min: 0.4,
+      max: 2,
+      step: 0.02,
+      unit: "\xD7"
+    },
+    {
+      key: "rotation",
+      label: "Rotation",
+      section: "transform",
+      displaySection: "transform",
+      type: "slider",
+      min: -180,
+      max: 180,
+      step: 1,
+      unit: "\xB0"
+    },
+    {
+      key: "anchorPoint",
+      label: "Anchor Point",
+      section: "transform",
+      displaySection: "layout",
+      type: "select",
+      options: DEFAULT_ANCHOR_OPTIONS
+    },
+    {
+      key: "alignment",
+      label: "Alignment",
+      section: "transform",
+      displaySection: "layout",
+      type: "select",
+      options: DEFAULT_ALIGN_PRESET_OPTIONS
+    },
+    {
+      key: "opacity",
+      label: "Opacity",
+      section: "transform",
+      displaySection: "transform",
+      type: "slider",
+      min: 0,
+      max: 1,
+      step: 0.02
+    }
+  ];
+}
+var COMMON_TRANSFORM_DEFAULTS = {
+  posX: 0,
+  posY: 0,
+  widthPct: 86,
+  heightPct: 70,
+  scale: 1,
+  rotation: 0,
+  anchorPoint: "center",
+  alignment: "center",
+  opacity: 1
+};
+function buildAppearanceFields() {
+  return [
+    { key: "accentColor", label: "Fill / Accent Color", section: "appearance", brandKey: "accentColor", type: "color" },
+    {
+      key: "gradient",
+      label: "Gradient Overlay",
+      section: "appearance",
+      displaySection: "advanced",
+      type: "gradient",
+      placeholder: "linear-gradient(135deg, #4a4e8f 0%, #8f6ad6 100%)"
+    },
+    { key: "bgColor", label: "Background Color", section: "appearance", brandKey: "primaryColor", type: "color" },
+    {
+      key: "bgOpacity",
+      label: "Background Opacity",
+      section: "appearance",
+      type: "slider",
+      min: 0,
+      max: 1,
+      step: 0.02
+    },
+    {
+      key: "borderWidth",
+      label: "Border Width",
+      section: "appearance",
+      type: "slider",
+      min: 0,
+      max: 12,
+      step: 1,
+      unit: "px"
+    },
+    {
+      key: "borderColor",
+      label: "Border Color",
+      section: "appearance",
+      brandKey: "secondaryColor",
+      type: "color",
+      showWhen: { key: "borderWidth", greaterThan: 0 }
+    },
+    {
+      key: "cornerRadius",
+      label: "Corner Radius",
+      section: "appearance",
+      brandKey: "cornerRadius",
+      type: "slider",
+      min: 0,
+      max: 48,
+      step: 1,
+      unit: "px"
+    },
+    {
+      key: "shadowStrength",
+      label: "Shadow Intensity",
+      section: "appearance",
+      type: "slider",
+      min: 0,
+      max: 1,
+      step: 0.05
+    },
+    {
+      key: "backdropBlur",
+      label: "Blur",
+      section: "appearance",
+      type: "slider",
+      min: 0,
+      max: 24,
+      step: 1,
+      unit: "px"
+    },
+    {
+      key: "blendMode",
+      label: "Blend Mode",
+      section: "appearance",
+      displaySection: "advanced",
+      type: "select",
+      options: DEFAULT_BLEND_MODE_OPTIONS
+    }
+  ];
+}
+var COMMON_APPEARANCE_DEFAULTS = {
+  accentColor: "#4a4e8f",
+  gradient: "linear-gradient(135deg, #4a4e8f 0%, #7d67b8 100%)",
+  bgColor: "#1b1228",
+  bgOpacity: 0.88,
+  borderColor: "#a490c2",
+  borderWidth: 1,
+  cornerRadius: 16,
+  shadowStrength: 0.55,
+  backdropBlur: 10,
+  blendMode: "normal"
+};
+function buildTypographyFields() {
+  return [
+    {
+      key: "fontFamily",
+      label: "Font Family",
+      section: "typography",
+      brandKey: "headingFont",
+      type: "select",
+      options: DEFAULT_FONT_FAMILY_OPTIONS
+    },
+    {
+      key: "fontWeight",
+      label: "Font Weight",
+      section: "typography",
+      type: "select",
+      options: DEFAULT_FONT_WEIGHT_OPTIONS
+    },
+    {
+      key: "fontSize",
+      label: "Font Size",
+      section: "typography",
+      type: "slider",
+      min: 14,
+      max: 120,
+      step: 1,
+      unit: "px"
+    },
+    {
+      key: "lineHeight",
+      label: "Line Height",
+      section: "typography",
+      type: "slider",
+      min: 0.85,
+      max: 2,
+      step: 0.05
+    },
+    {
+      key: "letterSpacing",
+      label: "Letter Spacing",
+      section: "typography",
+      type: "slider",
+      min: -4,
+      max: 16,
+      step: 0.25,
+      unit: "px"
+    },
+    {
+      key: "textAlign",
+      label: "Text Alignment",
+      section: "typography",
+      type: "align"
+    },
+    {
+      key: "textTransform",
+      label: "Text Transform",
+      section: "typography",
+      type: "select",
+      options: [
+        { label: "None", value: "none" },
+        { label: "UPPERCASE", value: "uppercase" },
+        { label: "lowercase", value: "lowercase" },
+        { label: "Capitalize", value: "capitalize" }
+      ]
+    },
+    { key: "textColor", label: "Text Color", section: "typography", type: "color" },
+    {
+      key: "textStrokeWidth",
+      label: "Stroke Width",
+      section: "typography",
+      displaySection: "advanced",
+      type: "slider",
+      min: 0,
+      max: 6,
+      step: 0.25,
+      unit: "px"
+    },
+    {
+      key: "textStrokeColor",
+      label: "Stroke Color",
+      section: "typography",
+      displaySection: "advanced",
+      type: "color",
+      showWhen: { key: "textStrokeWidth", greaterThan: 0 }
+    }
+  ];
+}
+var COMMON_TYPOGRAPHY_DEFAULTS = {
+  fontFamily: "Inter, system-ui, -apple-system, sans-serif",
+  fontWeight: "700",
+  fontSize: 42,
+  lineHeight: 1.15,
+  letterSpacing: -0.5,
+  textAlign: "left",
+  textTransform: "none",
+  textColor: "#f4f2ff",
+  textStrokeColor: "#1b1228",
+  textStrokeWidth: 0
+};
+function buildAnimationFields() {
+  return [
+    {
+      key: "totalDuration",
+      label: "Total Duration",
+      section: "animation",
+      type: "number",
+      min: 0.3,
+      max: 30,
+      step: 0.1,
+      unit: "s",
+      description: "Clip duration synced to the timeline"
+    },
+    {
+      key: "entranceDuration",
+      label: "Entrance Duration",
+      section: "animation",
+      type: "slider",
+      min: 0.1,
+      max: 3,
+      step: 0.05,
+      unit: "s"
+    },
+    {
+      key: "holdDuration",
+      label: "Hold Duration",
+      section: "animation",
+      type: "slider",
+      min: 0,
+      max: 10,
+      step: 0.1,
+      unit: "s"
+    },
+    {
+      key: "exitDuration",
+      label: "Exit Duration",
+      section: "animation",
+      type: "slider",
+      min: 0,
+      max: 3,
+      step: 0.05,
+      unit: "s"
+    },
+    {
+      key: "delay",
+      label: "Delay",
+      section: "animation",
+      displaySection: "animation",
+      type: "slider",
+      min: 0,
+      max: 3,
+      step: 0.05,
+      unit: "s"
+    },
+    {
+      key: "stagger",
+      label: "Stagger",
+      section: "animation",
+      displaySection: "animation",
+      type: "slider",
+      min: 0,
+      max: 0.6,
+      step: 0.02,
+      unit: "s"
+    },
+    {
+      key: "durationBehavior",
+      label: "Duration Scaling",
+      section: "animation",
+      displaySection: "advanced",
+      type: "select",
+      options: [
+        { label: "Preserve Intro / Exit Durations", value: "preserve-phases" },
+        { label: "Stretch Phases Proportionally", value: "stretch" }
+      ],
+      description: "Controls whether resizing the clip preserves intro/exit speeds or stretches proportionally."
+    },
+    {
+      key: "direction",
+      label: "Direction",
+      section: "animation",
+      type: "select",
+      options: DEFAULT_DIRECTION_OPTIONS
+    },
+    {
+      key: "travelDistance",
+      label: "Travel Distance",
+      section: "animation",
+      brandKey: "motionIntensity",
+      type: "slider",
+      min: 0,
+      max: 240,
+      step: 4,
+      unit: "px"
+    },
+    {
+      key: "easing",
+      label: "Easing Curve",
+      section: "animation",
+      brandKey: "defaultEasing",
+      type: "select",
+      options: DEFAULT_EASING_OPTIONS
+    },
+    {
+      key: "bezierCurve",
+      label: "Custom Cubic B\xE9zier",
+      section: "animation",
+      type: "bezier",
+      showWhen: { key: "easing", equals: "cubicBezier" }
+    },
+    {
+      key: "overshoot",
+      label: "Bounce / Overshoot",
+      section: "animation",
+      type: "slider",
+      min: 0,
+      max: 1,
+      step: 0.05
+    },
+    {
+      key: "loopMode",
+      label: "Loop Mode",
+      section: "animation",
+      displaySection: "advanced",
+      type: "select",
+      options: DEFAULT_LOOP_OPTIONS
+    },
+    {
+      key: "reverse",
+      label: "Reverse Animation",
+      section: "animation",
+      displaySection: "advanced",
+      type: "boolean"
+    }
+  ];
+}
+var COMMON_ANIMATION_DEFAULTS = {
+  totalDuration: 3,
+  entranceDuration: 0.65,
+  holdDuration: 1.8,
+  exitDuration: 0.55,
+  delay: 0,
+  stagger: 0.08,
+  durationBehavior: "preserve-phases",
+  direction: "up",
+  travelDistance: 48,
+  easing: "easeOutCubic",
+  bezierCurve: [0.22, 1, 0.36, 1],
+  overshoot: 0.28,
+  loopMode: "none",
+  reverse: false
+};
+var BUILT_IN_MOTION_PRESETS = [
+  // ── 1. Before & After (6 Presets) ──────────────────────────────────────────
+  ...createBeforeAfterPresets({
+    buildTransformFields,
+    commonTransformDefaults: COMMON_TRANSFORM_DEFAULTS,
+    buildAppearanceFields,
+    commonAppearanceDefaults: COMMON_APPEARANCE_DEFAULTS,
+    buildTypographyFields,
+    commonTypographyDefaults: COMMON_TYPOGRAPHY_DEFAULTS,
+    buildAnimationFields,
+    commonAnimationDefaults: COMMON_ANIMATION_DEFAULTS
+  }),
+  // ── 2. Animated Callouts (8 Presets) ───────────────────────────────────────
+  ...createCalloutPresets({
+    buildTransformFields,
+    commonTransformDefaults: COMMON_TRANSFORM_DEFAULTS,
+    buildAppearanceFields,
+    commonAppearanceDefaults: COMMON_APPEARANCE_DEFAULTS,
+    buildTypographyFields,
+    commonTypographyDefaults: COMMON_TYPOGRAPHY_DEFAULTS,
+    buildAnimationFields,
+    commonAnimationDefaults: COMMON_ANIMATION_DEFAULTS
+  }),
+  // ── 3. Quote Animation (6 Presets) ─────────────────────────────────────────
+  ...createQuotePresets({
+    buildTransformFields,
+    commonTransformDefaults: COMMON_TRANSFORM_DEFAULTS,
+    buildAppearanceFields,
+    commonAppearanceDefaults: COMMON_APPEARANCE_DEFAULTS,
+    buildTypographyFields,
+    commonTypographyDefaults: COMMON_TYPOGRAPHY_DEFAULTS,
+    buildAnimationFields,
+    commonAnimationDefaults: COMMON_ANIMATION_DEFAULTS
+  }),
+  // ── 4. Kinetic Typography (8 Presets) ──────────────────────────────────────
+  ...createKineticPresets({
+    buildTransformFields,
+    commonTransformDefaults: COMMON_TRANSFORM_DEFAULTS,
+    buildAppearanceFields,
+    commonAppearanceDefaults: COMMON_APPEARANCE_DEFAULTS,
+    buildTypographyFields,
+    commonTypographyDefaults: COMMON_TYPOGRAPHY_DEFAULTS,
+    buildAnimationFields,
+    commonAnimationDefaults: COMMON_ANIMATION_DEFAULTS
+  }),
+  // ── 5. Custom Transitions (8 Presets) ──────────────────────────────────────
+  ...createTransitionPresets({
+    buildTransformFields,
+    commonTransformDefaults: COMMON_TRANSFORM_DEFAULTS,
+    buildAppearanceFields,
+    commonAppearanceDefaults: COMMON_APPEARANCE_DEFAULTS,
+    buildTypographyFields,
+    commonTypographyDefaults: COMMON_TYPOGRAPHY_DEFAULTS,
+    buildAnimationFields,
+    commonAnimationDefaults: COMMON_ANIMATION_DEFAULTS
+  }),
+  // ── 6. Chapter Titles (6 Presets) ──────────────────────────────────────────
+  ...createChapterPresets({
+    buildTransformFields,
+    commonTransformDefaults: COMMON_TRANSFORM_DEFAULTS,
+    buildAppearanceFields,
+    commonAppearanceDefaults: COMMON_APPEARANCE_DEFAULTS,
+    buildTypographyFields,
+    commonTypographyDefaults: COMMON_TYPOGRAPHY_DEFAULTS,
+    buildAnimationFields,
+    commonAnimationDefaults: COMMON_ANIMATION_DEFAULTS
+  }),
+  // ── 7. YouTube Motion Graphics (20 Presets) ────────────────────────────────
+  ...createYouTubePresets({
+    buildTransformFields,
+    commonTransformDefaults: COMMON_TRANSFORM_DEFAULTS,
+    buildAppearanceFields,
+    commonAppearanceDefaults: COMMON_APPEARANCE_DEFAULTS,
+    buildTypographyFields,
+    commonTypographyDefaults: COMMON_TYPOGRAPHY_DEFAULTS,
+    buildAnimationFields,
+    commonAnimationDefaults: COMMON_ANIMATION_DEFAULTS
+  })
+];
+
+// src/presets/registry.ts
+function cloneParams(params) {
+  const out = {};
+  for (const [k, v] of Object.entries(params)) {
+    if (Array.isArray(v)) {
+      out[k] = [...v];
+    } else if (v && typeof v === "object") {
+      out[k] = { ...v };
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+function instantiateUserPreset(serialized) {
+  const base = BUILT_IN_MOTION_PRESETS.find((p) => p.id === serialized.sourcePresetId);
+  if (!base) return null;
+  return {
+    ...base,
+    id: serialized.id,
+    name: serialized.name,
+    category: serialized.category || base.category,
+    subcategory: serialized.subcategory ?? base.subcategory,
+    tags: serialized.tags ?? base.tags,
+    description: serialized.description || `Custom preset based on ${base.name}`,
+    schemaVersion: serialized.schemaVersion || base.schemaVersion,
+    defaultDurationInFrames: Math.max(1, serialized.defaultDurationInFrames || base.defaultDurationInFrames),
+    defaultValues: mergePresetDefaults(base, serialized.defaultValues),
+    isUserPreset: true,
+    sourcePresetId: base.id,
+    thumbnailDataUrl: serialized.thumbnailDataUrl,
+    createdAt: serialized.createdAt
+  };
+}
+function getPresetById(presetId, userPresets = []) {
+  if (!presetId) return null;
+  const builtIn = BUILT_IN_MOTION_PRESETS.find((p) => p.id === presetId);
+  if (builtIn) return builtIn;
+  const userMatch = userPresets.find((p) => p.id === presetId);
+  return userMatch ? instantiateUserPreset(userMatch) : null;
+}
+function mergePresetDefaults(definition, customParams) {
+  const merged = cloneParams(definition.defaultValues);
+  if (!customParams) return merged;
+  for (const [k, v] of Object.entries(customParams)) {
+    if (v === void 0) continue;
+    if (Array.isArray(v)) {
+      merged[k] = [...v];
+    } else if (v && typeof v === "object") {
+      merged[k] = { ...v };
+    } else {
+      merged[k] = v;
+    }
+  }
+  return merged;
+}
+var importedPresetItemSchema = z6.object({
+  id: z6.string().min(1).optional(),
+  name: z6.string().trim().min(1).max(120),
+  category: z6.enum(PRESET_CATEGORIES).optional(),
+  subcategory: z6.string().optional(),
+  tags: z6.array(z6.string()).optional(),
+  description: z6.string().max(400).optional(),
+  sourcePresetId: z6.string().min(1),
+  schemaVersion: z6.number().int().min(1).optional(),
+  defaultDurationInFrames: z6.number().int().min(1).max(18e3).optional(),
+  defaultValues: z6.record(z6.string(), z6.unknown()).default({}),
+  thumbnailDataUrl: z6.string().refine(
+    (v) => v.startsWith("data:image/"),
+    "Thumbnail must be a valid image data URL."
+  ).optional(),
+  createdAt: z6.string().optional()
+});
+var importedPresetEnvelopeSchema = z6.union([
+  z6.object({
+    type: z6.literal("autovideo-motion-presets").optional(),
+    version: z6.number().optional(),
+    presets: z6.array(importedPresetItemSchema).min(1)
+  }),
+  z6.array(importedPresetItemSchema).min(1),
+  importedPresetItemSchema
+]);
+
 // src/utils/validation.ts
 function computeCompositionDurationInFrames(settings, tracks) {
   const explicitDuration = Number.isFinite(settings.durationInFrames) && settings.durationInFrames >= 1 ? Math.trunc(settings.durationInFrames) : 1;
   if (settings.durationPolicy !== "fit-content") {
     return explicitDuration;
   }
-  let maxPrimaryEnd = 0;
+  let maxContentEnd = 0;
   for (const track of tracks) {
-    if (!PRIMARY_DURATION_TRACK_TYPES.includes(track.type)) {
-      continue;
-    }
     for (const clip of track.clips) {
       if (Number.isInteger(clip.startFrame) && Number.isInteger(clip.endFrame) && clip.startFrame >= 0 && clip.endFrame > clip.startFrame) {
-        maxPrimaryEnd = Math.max(maxPrimaryEnd, clip.endFrame);
+        maxContentEnd = Math.max(maxContentEnd, clip.endFrame);
       }
     }
   }
-  return maxPrimaryEnd > 0 ? maxPrimaryEnd : explicitDuration;
+  return maxContentEnd > 0 ? maxContentEnd : explicitDuration;
 }
 function addClipIssue(clipIssuesById, issue) {
   if (!issue.clipId) return;
@@ -2460,13 +9694,72 @@ function setActiveServerPort(port2) {
 }
 var renderJobs = /* @__PURE__ */ new Map();
 var cachedServeUrlPromise = null;
+var cachedBundleFingerprint = null;
+var BUNDLE_WATCH_PATHS = [
+  "src/remotion",
+  "src/presets",
+  "src/motions",
+  "src/services/motionRegistry.ts",
+  "src/utils/validation.ts",
+  "src/types"
+];
+function computeBundleFingerprint() {
+  const hash = crypto3.createHash("sha1");
+  const visit = (absPath) => {
+    let stat;
+    try {
+      stat = fs7.statSync(absPath);
+    } catch {
+      return;
+    }
+    if (stat.isDirectory()) {
+      const entries = fs7.readdirSync(absPath).sort();
+      for (const entry of entries) {
+        visit(path6.join(absPath, entry));
+      }
+      return;
+    }
+    hash.update(absPath);
+    hash.update(":");
+    hash.update(String(stat.size));
+    hash.update(":");
+    hash.update(String(Math.trunc(stat.mtimeMs)));
+    hash.update("\n");
+  };
+  for (const rel of BUNDLE_WATCH_PATHS) {
+    visit(path6.resolve(WORKSPACE_ROOT_DIR, rel));
+  }
+  return hash.digest("hex");
+}
+function isValidSerializedUserPreset(item) {
+  if (!item || typeof item !== "object") return false;
+  const candidate = item;
+  return typeof candidate.id === "string" && candidate.id.length > 0 && typeof candidate.name === "string" && typeof candidate.sourcePresetId === "string" && candidate.sourcePresetId.length > 0 && typeof candidate.defaultValues === "object" && candidate.defaultValues !== null;
+}
+function mergeUserPresets(primary, fallback) {
+  const merged = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const list of [primary, fallback]) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      if (!isValidSerializedUserPreset(item)) continue;
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      merged.push(item);
+    }
+  }
+  return merged;
+}
 async function getBundleLocation() {
-  if (!cachedServeUrlPromise) {
+  const nextFingerprint = computeBundleFingerprint();
+  if (!cachedServeUrlPromise || cachedBundleFingerprint !== nextFingerprint) {
+    cachedBundleFingerprint = nextFingerprint;
     cachedServeUrlPromise = bundle({
       entryPoint: REMOTION_ENTRY_POINT,
       onProgress: () => void 0
     }).catch((err) => {
       cachedServeUrlPromise = null;
+      cachedBundleFingerprint = null;
       throw err;
     });
   }
@@ -2543,6 +9836,7 @@ async function validateBeforeRender(input) {
       inclusiveFrameRange: null,
       resolvedAssets: [],
       resolvedMotions: [],
+      resolvedUserPresets: [],
       issues: [
         {
           id: "render-invalid-settings",
@@ -2598,12 +9892,33 @@ async function validateBeforeRender(input) {
       errors.push(`Background image file is missing on disk: ${bgImage}`);
     }
   }
+  const diskProject = await readProject(input.projectId).catch(() => null);
+  const resolvedUserPresets = mergeUserPresets(
+    input.userPresets,
+    diskProject?.project.userPresets
+  );
   const invalidCustomMap = new Map(
     customScan.invalidFolders.map((item) => [item.folder, item.reason])
   );
+  const issues = [...report.allIssues];
   for (const track of input.tracks) {
     for (const clip of track.clips) {
-      if (clip.kind === "motion" && invalidCustomMap.has(clip.motionId)) {
+      if (clip.kind !== "motion") continue;
+      if (clip.presetId) {
+        const presetDef = getPresetById(clip.presetId, resolvedUserPresets);
+        if (!presetDef) {
+          const message = `Motion preset "${clip.presetId}" on ${track.name} could not be resolved (missing built-in or saved user preset).`;
+          errors.push(message);
+          issues.push({
+            id: `${clip.id}-missing-preset`,
+            severity: "error",
+            code: "MISSING_MOTION",
+            message,
+            trackId: track.id,
+            clipId: clip.id
+          });
+        }
+      } else if (invalidCustomMap.has(clip.motionId)) {
         errors.push(
           `Custom motion "${clip.motionId}" failed validation: ${invalidCustomMap.get(clip.motionId)}`
         );
@@ -2630,7 +9945,8 @@ async function validateBeforeRender(input) {
     inclusiveFrameRange,
     resolvedAssets: mergedAssets,
     resolvedMotions,
-    issues: report.allIssues,
+    resolvedUserPresets,
+    issues,
     warnings,
     errors
   };
@@ -2750,7 +10066,7 @@ async function startRenderJob(input) {
           settings: input.settings,
           tracks: input.tracks,
           motions: validation.resolvedMotions,
-          userPresets: input.userPresets ?? [],
+          userPresets: validation.resolvedUserPresets,
           assets: validation.resolvedAssets,
           projectId: input.projectId,
           assetBaseUrl
@@ -2777,6 +10093,11 @@ async function startRenderJob(input) {
           inputProps,
           frameRange: validation.inclusiveFrameRange ?? void 0,
           cancelSignal,
+          onBrowserLog: (log) => {
+            if (log.type === "error" || log.type === "warning") {
+              console.warn(`[Remotion render:${log.type}] ${log.text}`);
+            }
+          },
           onProgress: ({ progress, renderedFrames, encodedFrames, stitchStage }) => {
             if (job.cancelRequested) return;
             job.publicState.progress = Math.max(0, Math.min(1, progress));

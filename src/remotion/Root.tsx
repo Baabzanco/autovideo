@@ -34,6 +34,7 @@ export const RemotionRoot: FC = () => {
         settings: DEFAULT_PROJECT_SETTINGS,
         tracks: createDefaultTracks(),
         motions: [],
+        userPresets: [],
         assets: [],
         projectId: 'default-project',
       }}
